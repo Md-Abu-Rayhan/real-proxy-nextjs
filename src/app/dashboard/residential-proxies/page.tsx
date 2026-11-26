@@ -69,6 +69,8 @@ const ResidentialProxiesPage = () => {
     const [residentialBalance, setResidentialBalance] = useState<number | null>(null);
     const [residentialProxyKey, setResidentialProxyKey] = useState<string | null>(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
+    const [isCachedBalance, setIsCachedBalance] = useState(false);
+    const lastRefreshTimeRef = useRef<number>(0);
     const [regions, setRegions] = useState<Region[]>([]);
     const [selectedCountry, setSelectedCountry] = useState<Region | null>(null);
     const [isRegionsLoading, setIsRegionsLoading] = useState(true);
@@ -507,14 +509,23 @@ const ResidentialProxiesPage = () => {
     };
 
     // Fetch balance after proxyInfo is available
-    const refreshBalance = async (username?: string) => {
+    const refreshBalance = async (username?: string, isManual = false) => {
         const user = username ?? proxyInfo?.proxyAccount;
         if (!user) return;
+        if (isManual) {
+            const now = Date.now();
+            if (now - lastRefreshTimeRef.current < 30000) {
+                toast('Balance was just synced. Please wait a few seconds.', { icon: '⏳' });
+                return;
+            }
+            lastRefreshTimeRef.current = now;
+        }
         setIsBalanceLoading(true);
         try {
-            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${user}`);
+            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`);
             const residential = res.data?.data?.products?.residential;
             setResidentialBalance(residential?.balance ?? null);
+            setIsCachedBalance(Boolean(res.data?.ledger?.isCached));
             if (residential?.proxy_key) {
                 setResidentialProxyKey(residential.proxy_key);
             }
@@ -825,13 +836,18 @@ const ResidentialProxiesPage = () => {
                             {residentialBalance >= 1000
                                 ? `${(residentialBalance / 1000).toFixed(2)} GB`
                                 : `${Number(residentialBalance.toFixed(2))} MB`}
+                            {isCachedBalance && (
+                                <span style={{ marginLeft: 6, fontSize: 10, color: '#D97706', fontWeight: 600 }} title="Provider sync delayed - showing last known balance">
+                                    (Cached)
+                                </span>
+                            )}
                         </span>
                     ) : (
                         <span style={{ color: '#aaa', fontSize: '14px' }}>—</span>
                     )}
 
                     <button
-                        onClick={() => refreshBalance()}
+                        onClick={() => refreshBalance(undefined, true)}
                         disabled={isBalanceLoading}
                         title="Refresh balance"
                         className="balance-refresh-btn"

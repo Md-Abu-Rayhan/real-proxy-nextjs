@@ -57,12 +57,15 @@ export default function DashboardOverviewPage() {
 
     // Residential Proxies Bandwidth
     const [residentialBalance, setResidentialBalance] = useState<number | null>(null);
+    const [residentialUsedMb, setResidentialUsedMb] = useState<number | null>(null);
+    const [residentialIsCached, setResidentialIsCached] = useState<boolean>(false);
     const [isResidentialLoading, setIsResidentialLoading] = useState<boolean>(true);
 
     // Premium Residential Proxies Bandwidth
     const [premiumRemainingMb, setPremiumRemainingMb] = useState<number | null>(null);
     const [premiumLimitMb, setPremiumLimitMb] = useState<number | null>(null);
     const [premiumUsedMb, setPremiumUsedMb] = useState<number | null>(null);
+    const [premiumIsCached, setPremiumIsCached] = useState<boolean>(false);
     const [isPremiumLoading, setIsPremiumLoading] = useState<boolean>(true);
 
     // Recent Transactions Ledger
@@ -74,13 +77,14 @@ export default function DashboardOverviewPage() {
 
     // Proxy balances are stored/returned in MB - normalize to GB (1000 MB = 1 GB)
     const residentialRemainingGb = residentialBalance !== null ? residentialBalance / 1000 : null;
+    const residentialUsedGb = residentialUsedMb !== null ? residentialUsedMb / 1000 : null;
     const premiumRemainingGb = premiumRemainingMb !== null ? premiumRemainingMb / 1000 : null;
     const premiumLimitGb = premiumLimitMb !== null ? premiumLimitMb / 1000 : null;
     const premiumUsedGb = premiumUsedMb !== null ? premiumUsedMb / 1000 : null;
     const totalActiveGb = (residentialRemainingGb || 0) + (premiumRemainingGb || 0);
 
     // Fetch Residential Data
-    const fetchResidentialData = useCallback(async (token: string) => {
+    const fetchResidentialData = useCallback(async (token: string, forceRefresh = false) => {
         setIsResidentialLoading(true);
         try {
             const infoRes = await axios.get(`${API_URL}/api/Auth/get-proxy-info`, {
@@ -89,11 +93,16 @@ export default function DashboardOverviewPage() {
             if (infoRes.data?.proxyAccount) {
                 let liveKey = infoRes.data.proxyPassword;
                 try {
-                    const balRes = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${infoRes.data.proxyAccount}`);
+                    const balRes = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(infoRes.data.proxyAccount)}${forceRefresh ? '&refresh=true' : ''}`);
                     const prod = balRes.data?.data?.products?.residential;
                     if (prod?.proxy_key) liveKey = prod.proxy_key;
                     const bal = prod?.balance;
                     setResidentialBalance(typeof bal === 'number' ? bal : null);
+                    const ledger = balRes.data?.ledger;
+                    if (ledger) {
+                        setResidentialUsedMb(typeof ledger.totalUsedMb === 'number' ? ledger.totalUsedMb : null);
+                        setResidentialIsCached(Boolean(ledger.isCached));
+                    }
                 } catch (e) {
                     console.warn('Subuser fetch error:', e);
                 }
@@ -110,16 +119,17 @@ export default function DashboardOverviewPage() {
     }, []);
 
     // Fetch Premium Data
-    const fetchPremiumData = useCallback(async (email: string) => {
+    const fetchPremiumData = useCallback(async (email: string, forceRefresh = false) => {
         setIsPremiumLoading(true);
         try {
             const subRes = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`);
             if (subRes.data?.success && subRes.data?.username) {
-                const liveRes = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(subRes.data.username)}`);
+                const liveRes = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(subRes.data.username)}${forceRefresh ? '&refresh=true' : ''}`);
                 if (liveRes.data?.success) {
                     setPremiumRemainingMb(liveRes.data.trafficRemainingMB ?? 0);
                     setPremiumLimitMb(liveRes.data.trafficLimitMB ?? 0);
                     setPremiumUsedMb(liveRes.data.trafficUsedMB ?? 0);
+                    setPremiumIsCached(Boolean(liveRes.data.isCached));
                 }
             }
         } catch (err) {
@@ -175,8 +185,8 @@ export default function DashboardOverviewPage() {
             const email = localStorage.getItem('user_email');
             await Promise.all([
                 refreshWallet(true),
-                token ? fetchResidentialData(token) : Promise.resolve(),
-                email ? fetchPremiumData(email) : Promise.resolve(),
+                token ? fetchResidentialData(token, true) : Promise.resolve(),
+                email ? fetchPremiumData(email, true) : Promise.resolve(),
                 token ? fetchRecentTransactions(token) : Promise.resolve()
             ]);
             toast.success("Metrics updated!");
@@ -314,8 +324,11 @@ export default function DashboardOverviewPage() {
 
                     <div className="kpi-micro-stats">
                         <div className="micro-stat-row">
-                            <span className="micro-stat-label">Protocols</span>
-                            <span className="micro-stat-val">HTTP / SOCKS5</span>
+                            <span className="micro-stat-label">Used Traffic</span>
+                            <span className="micro-stat-val font-mono">
+                                {residentialUsedGb !== null ? `${residentialUsedGb.toFixed(2)} GB` : '0.00 GB'}
+                                {residentialIsCached && <span style={{ marginLeft: 6, fontSize: 10, color: '#F59E0B' }}>(Cached)</span>}
+                            </span>
                         </div>
                         <div className="micro-stat-row">
                             <span className="micro-stat-label">Global Nodes</span>
@@ -362,7 +375,10 @@ export default function DashboardOverviewPage() {
                     <div className="kpi-micro-stats">
                         <div className="micro-stat-row">
                             <span className="micro-stat-label">Used Traffic</span>
-                            <span className="micro-stat-val font-mono">{premiumUsedGb !== null ? `${premiumUsedGb.toFixed(2)} GB` : '0.00 GB'}</span>
+                            <span className="micro-stat-val font-mono">
+                                {premiumUsedGb !== null ? `${premiumUsedGb.toFixed(2)} GB` : '0.00 GB'}
+                                {premiumIsCached && <span style={{ marginLeft: 6, fontSize: 10, color: '#F59E0B' }}>(Cached)</span>}
+                            </span>
                         </div>
                         <div className="micro-stat-row">
                             <span className="micro-stat-label">Network Tier</span>

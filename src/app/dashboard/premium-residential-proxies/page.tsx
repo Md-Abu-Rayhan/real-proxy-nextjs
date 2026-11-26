@@ -73,6 +73,8 @@ const PremiumResidentialProxiesPage = () => {
     const [residentialBalance, setResidentialBalance] = useState<number | null>(null);
     const [residentialProxyKey, setResidentialProxyKey] = useState<string | null>(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
+    const [isCachedBalance, setIsCachedBalance] = useState(false);
+    const lastRefreshTimeRef = useRef<number>(0);
     const [regions, setRegions] = useState<Region[]>([]);
     const [selectedCountry, setSelectedCountry] = useState<Region | null>(null);
     const [isRegionsLoading, setIsRegionsLoading] = useState(true);
@@ -444,15 +446,24 @@ const PremiumResidentialProxiesPage = () => {
     };
 
     // Fetch balance after subUserInfo is available
-    const refreshBalance = async (username?: string) => {
+    const refreshBalance = async (username?: string, isManual = false) => {
         const user = username ?? subUserInfo?.username;
         if (!user || user === '...' || user === 'demo_username') return;
+        if (isManual) {
+            const now = Date.now();
+            if (now - lastRefreshTimeRef.current < 30000) {
+                toast('Balance was just synced. Please wait a few seconds.', { icon: '⏳' });
+                return;
+            }
+            lastRefreshTimeRef.current = now;
+        }
         setIsBalanceLoading(true);
         try {
-            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${user}`);
+            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`);
             if (res.data && res.data.success) {
                 const remainingMB = res.data.trafficRemainingMB ?? 0;
                 setResidentialBalance(remainingMB);
+                setIsCachedBalance(Boolean(res.data.isCached));
 
                 // If auto-healing created a new sub-user username, auto-sync credentials on UI
                 if (res.data.username && res.data.username !== user) {
@@ -801,12 +812,17 @@ const PremiumResidentialProxiesPage = () => {
                                         ? `${(residentialBalance / 1000).toFixed(2)} GB`
                                         : `${Number(residentialBalance.toFixed(2))} MB`
                                 }
+                                {isCachedBalance && (
+                                    <span style={{ marginLeft: 6, fontSize: 10, color: '#D97706', fontWeight: 600 }} title="Provider sync delayed - showing last known balance">
+                                        (Cached)
+                                    </span>
+                                )}
                             </span>
                         ) : (
                             <span style={{ color: '#aaa', fontSize: '14px' }}>—</span>
                         )}
                         <button
-                            onClick={() => refreshBalance()}
+                            onClick={() => refreshBalance(undefined, true)}
                             disabled={isBalanceLoading}
                             title="Refresh balance"
                             className="balance-refresh-btn"
