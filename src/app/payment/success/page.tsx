@@ -103,7 +103,7 @@ const PaymentSuccessContent = () => {
 
         verifyPayment();
         return () => { cancelled = true; };
-    }, [merchantTransactionId, orderId]);
+    }, [invoice, merchantTransactionId, orderId]);
 
     if (isVerifying) {
         return (

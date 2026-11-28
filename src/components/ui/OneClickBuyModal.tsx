@@ -51,7 +51,7 @@ export const OneClickBuyModal: React.FC<OneClickBuyModalProps> = ({
     const baseTotalUsd = Number((bandwidth * pricePerGb).toFixed(2));
     const discountAmountUsd = appliedDiscountPercent ? Number(((baseTotalUsd * appliedDiscountPercent) / 100).toFixed(2)) : 0;
     const finalTotalUsd = Math.max(0.01, Number((baseTotalUsd - discountAmountUsd).toFixed(2)));
-    const finalTotalBdt = Math.round(finalTotalUsd * (exchangeRateBdt || 125));
+    const finalTotalBdt = Math.round(finalTotalUsd * (exchangeRateBdt || 135));
     const hasSufficientBalance = Number(balanceUsd.toFixed(2)) >= finalTotalUsd;
     const balanceAfterUsd = Math.max(0, Number((balanceUsd - finalTotalUsd).toFixed(2)));
 
@@ -63,7 +63,7 @@ export const OneClickBuyModal: React.FC<OneClickBuyModalProps> = ({
             const res = await axios.get(`${API_URL}/api/Payment/validate-promo`, {
                 params: {
                     code: promoCode.trim(),
-                    amount: baseTotalUsd * (exchangeRateBdt || 125)
+                    amount: baseTotalUsd * (exchangeRateBdt || 135)
                 },
                 headers: { Authorization: `Bearer ${token}` }
             });

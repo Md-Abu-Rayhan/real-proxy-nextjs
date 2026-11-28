@@ -129,6 +129,8 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
         active?: boolean;
         badge?: string;
         badgeColor?: string;
+        external?: boolean;
+        subtitle?: string;
     }
 
     interface SidebarGroup {
@@ -163,6 +165,7 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
             ]
         },
         { name: 'Tutorial', icon: <Video size={18} />, path: '/dashboard/tutorials' },
+        { name: 'Support', icon: <HelpCircle size={18} style={{ color: '#0088cc' }} />, path: 'https://t.me/Real_proxy_Recharge', external: true, subtitle: '@Real_proxy_Recharge' },
     ];
 
     const isPathActive = (targetPath: string) => {
@@ -232,6 +235,25 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                                         );
                                     })}
                                 </div>
+                            );
+                        } else if ((item as any).external) {
+                            return (
+                                <a
+                                    key={idx}
+                                    href={item.path}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="nav-item"
+                                    onClick={() => { if (windowWidth < 1024) setIsSidebarOpen(false); }}
+                                >
+                                    <span className="nav-icon">{item.icon}</span>
+                                    <span className="nav-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                                        <span>{item.name}</span>
+                                        {(item as any).subtitle && (
+                                            <span style={{ fontSize: '10px', opacity: 0.75 }}>{(item as any).subtitle}</span>
+                                        )}
+                                    </span>
+                                </a>
                             );
                         } else {
                             const isActive = isPathActive(item.path);

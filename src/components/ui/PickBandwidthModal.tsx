@@ -60,7 +60,7 @@ export const PickBandwidthModal: React.FC = () => {
     }, []);
 
     // Price Calculations
-    const rate = exchangeRateBdt > 0 ? exchangeRateBdt : 125;
+    const rate = exchangeRateBdt > 0 ? exchangeRateBdt : 135;
     const pricePerGb = modalProxyType === 'Premium Residential' ? 1.20 : 1.00;
     const baseTotalUsd = Number((selectedBandwidth * pricePerGb).toFixed(2));
     const discountAmountUsd = appliedDiscount ? Number(((baseTotalUsd * appliedDiscount) / 100).toFixed(2)) : 0;

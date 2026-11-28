@@ -38,7 +38,7 @@ const WalletContext = createContext<WalletContextType>({
     affiliateBalanceUsd: 0,
     totalDepositedUsd: 0,
     totalSpentUsd: 0,
-    exchangeRateBdt: 125,
+    exchangeRateBdt: 135,
     isLoading: true,
     isTopUpModalOpen: false,
     openTopUpModal: () => {},
@@ -57,7 +57,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         totalDepositedUsd: 0,
         totalSpentUsd: 0,
         affiliateBalanceUsd: 0,
-        exchangeRateBdt: 125,
+        exchangeRateBdt: 135,
     });
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isTopUpModalOpen, setIsTopUpModalOpen] = useState<boolean>(false);
@@ -138,7 +138,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                     totalDepositedUsd: Number(res.data.totalDepositedUsd ?? 0),
                     totalSpentUsd: Number(res.data.totalSpentUsd ?? 0),
                     affiliateBalanceUsd: Number(res.data.affiliateBalanceUsd ?? 0),
-                    exchangeRateBdt: Number(res.data.exchangeRateBdt ?? 125),
+                    exchangeRateBdt: Number(res.data.exchangeRateBdt ?? 135),
                 };
                 setWalletData(freshData);
 

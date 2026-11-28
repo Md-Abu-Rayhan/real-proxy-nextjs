@@ -73,7 +73,7 @@ export default function DashboardOverviewPage() {
     const [isTxLoading, setIsTxLoading] = useState<boolean>(true);
 
     // Currency rate calculation
-    const rate = exchangeRateBdt > 0 ? exchangeRateBdt : 125;
+    const rate = exchangeRateBdt > 0 ? exchangeRateBdt : 135;
 
     // Proxy balances are stored/returned in MB - normalize to GB (1000 MB = 1 GB)
     const residentialRemainingGb = residentialBalance !== null ? residentialBalance / 1000 : null;
@@ -559,7 +559,7 @@ export default function DashboardOverviewPage() {
                                                     <td className="tx-bdt">
                                                         {isResellerReceive
                                                             ? '৳0'
-                                                            : `৳${(Number(tx.amountBdt) > 0 ? Number(tx.amountBdt) : Math.round(Number(tx.amountUsd || 0) * (rate || 125))).toLocaleString()}`}
+                                                            : `৳${(Number(tx.amountBdt) > 0 ? Number(tx.amountBdt) : Math.round(Number(tx.amountUsd || 0) * (rate || 135))).toLocaleString()}`}
                                                     </td>
                                                     <td>
                                                         <span className="tx-status-badge">

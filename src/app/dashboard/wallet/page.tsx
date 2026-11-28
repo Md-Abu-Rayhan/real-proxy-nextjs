@@ -243,7 +243,7 @@ export default function WalletPage() {
             getPaymentStatus(invoice).then(async (result) => {
                 if (result && (result.status === 'SUCCESS' || result.status === 'Paid')) {
                     const bdtAmount = Number(result.amount || 0);
-                    const currentRate = exchangeRateBdt > 0 ? exchangeRateBdt : 125;
+                    const currentRate = exchangeRateBdt > 0 ? exchangeRateBdt : 135;
                     const usdEquiv = Number((bdtAmount / currentRate).toFixed(2));
 
                     const updated = await refreshWallet();
@@ -598,8 +598,8 @@ export default function WalletPage() {
 
     const handleEpsTopUp = async () => {
         const amount = Number(customBdt);
-        if (!amount || amount < 125) {
-            toast.error("Minimum deposit amount for Nagad / Cards is ৳125 BDT ($1.00 USD).");
+        if (!amount || amount < 135) {
+            toast.error("Minimum deposit amount for Nagad / Cards is ৳135 BDT ($1.00 USD).");
             return;
         }
 
@@ -668,7 +668,7 @@ export default function WalletPage() {
                     );
                 }
             } else if (actionToRun === 'eps') {
-                if (amount >= 125) {
+                if (amount >= 135) {
                     await executeEpsSession(amount);
                 }
             }
@@ -777,7 +777,7 @@ export default function WalletPage() {
         }
     };
 
-    const rate = exchangeRateBdt || 125;
+    const rate = exchangeRateBdt || 135;
     const calculatedUsdForBdt = (Number(customBdt) || 0) / rate;
 
     return (
@@ -950,7 +950,7 @@ export default function WalletPage() {
                                 type="button"
                                 onClick={() => {
                                     setActiveTab('eps');
-                                    if (!customBdt || Number(customBdt) < 125) {
+                                    if (!customBdt || Number(customBdt) < 135) {
                                         setCustomBdt('1000');
                                     }
                                 }}
@@ -1141,10 +1141,10 @@ export default function WalletPage() {
                                 <div className="field-group">
                                     <div className="field-label-row">
                                         <label className="field-label">Quick Select (BDT)</label>
-                                        <span className="field-hint">Minimum Deposit: ৳125 ($1.00 USD)</span>
+                                        <span className="field-hint">Minimum Deposit: ৳135 ($1.00 USD)</span>
                                     </div>
                                     <div className="presets-row">
-                                        {[125, 500, 1000, 2500, 5000].map((amt) => {
+                                        {[135, 500, 1000, 2500, 5000].map((amt) => {
                                             const isSelected = customBdt === amt.toString();
                                             const usd = (amt / rate).toFixed(0);
                                             return (
@@ -1169,18 +1169,18 @@ export default function WalletPage() {
                                         <span className="currency-prefix">৳</span>
                                         <input
                                             type="number"
-                                            min="125"
+                                            min="135"
                                             step="1"
                                             value={customBdt}
                                             onChange={(e) => setCustomBdt(e.target.value)}
-                                            placeholder="Enter amount (min ৳125)"
+                                            placeholder="Enter amount (min ৳135)"
                                             className="text-input"
                                         />
                                         <span className="currency-suffix">BDT</span>
                                     </div>
-                                    {customBdt !== '' && Number(customBdt) < 125 && (
+                                    {customBdt !== '' && Number(customBdt) < 135 && (
                                         <div className="min-bdt-warning eps-warning">
-                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳125 BDT ($1.00 USD)
+                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳135 BDT ($1.00 USD)
                                         </div>
                                     )}
                                 </div>
@@ -1197,7 +1197,7 @@ export default function WalletPage() {
                                 <button
                                     type="button"
                                     onClick={handleEpsTopUp}
-                                    disabled={isEpsLoading || !customBdt || Number(customBdt) < 125}
+                                    disabled={isEpsLoading || !customBdt || Number(customBdt) < 135}
                                     className="btn-primary custom-action-btn btn-eps-theme"
                                 >
                                     {isEpsLoading ? (
