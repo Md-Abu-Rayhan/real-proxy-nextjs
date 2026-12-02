@@ -32,6 +32,7 @@ const Footer = () => {
                             <li><a href="#" onClick={(e) => { e.preventDefault(); triggerContactModal(); }}>Support</a></li>
                             <li><a href="#">Privacy Policy</a></li>
                             <li><Link href="/terms">Terms of Service</Link></li>
+                            <li><Link href="/developers/api">Developer API</Link></li>
                         </ul>
                     </div>
 
