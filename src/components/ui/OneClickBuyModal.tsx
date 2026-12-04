@@ -63,6 +63,7 @@ export const OneClickBuyModal: React.FC<OneClickBuyModalProps> = ({
             const res = await axios.get(`${API_URL}/api/Payment/validate-promo`, {
                 params: {
                     code: promoCode.trim(),
+                    packageId: proxyType === 'Premium Residential' ? 'static_custom' : 'custom',
                     amount: baseTotalUsd * (exchangeRateBdt || 135)
                 },
                 headers: { Authorization: `Bearer ${token}` }

@@ -32,7 +32,7 @@ import { toast } from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
 import { API_URL } from '@/lib/config';
 import { useWallet } from '@/context/WalletContext';
-import { createPaymentSession, getPaymentStatus, getUserFromToken } from '@/lib/paymentApi';
+import { getPaymentStatus, getUserFromToken } from '@/lib/paymentApi';
 import Link from 'next/link';
 
 interface StaticWalletData {
@@ -534,30 +534,34 @@ export default function WalletPage() {
 
         setIsPayStationLoading(true);
         try {
-            const session = await createPaymentSession({
-                sourceApp: "REALPROXY",
-                userId: userId,
-                amount: amount,
-                currency: "BDT",
-                gatewayProvider: "PayStation",
-                customerEmail: email,
-                customerPhone: phone.trim(),
-                customerName: name.trim(),
-                callbackUrl: `${window.location.origin}/dashboard/wallet`,
-                itemCategory: "WalletTopup",
-                externalReference: `WLT-${userId}-${amount}BDT`
-            });
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                toast.error("Please login to proceed with top-up.");
+                router.push('/login');
+                setIsPayStationLoading(false);
+                return;
+            }
 
-            if (session.success && (session.hostedInvoiceUrl || session.paymentUrl)) {
+            const res = await axios.post(`${API_URL}/api/Wallet/topup/paystation/initialize`, {
+                amountBdt: amount,
+                callbackUrl: `${window.location.origin}/dashboard/wallet`,
+                gatewayProvider: "PayStation"
+            }, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            const session = res.data;
+
+            if (session?.success && (session.hostedInvoiceUrl || session.paymentUrl)) {
                 toast.success("Redirecting to PayStation (bKash)...");
                 window.location.href = session.hostedInvoiceUrl || session.paymentUrl!;
             } else {
-                toast.error(session.message || "Failed to initialize PayStation payment.");
+                toast.error(session?.message || "Failed to initialize PayStation payment.");
                 setIsPayStationLoading(false);
             }
         } catch (error: any) {
             console.error("PayStation top-up error:", error);
-            toast.error("Payment initialization failed. Please try again.");
+            const msg = error?.response?.data?.message || "Payment initialization failed. Please try again.";
+            toast.error(msg);
             setIsPayStationLoading(false);
         }
     };
@@ -696,11 +700,11 @@ export default function WalletPage() {
         }
 
         if (!binanceOrderId.trim()) {
-            toast.error("Please enter your Binance Order ID or Pay ID.");
+            toast.error("Please enter your Binance Order ID or Transaction ID.");
             return;
         }
-        if (binanceOrderId.trim().length < 5) {
-            toast.error("Invalid ID format. Please check and try again.");
+        if (binanceOrderId.trim().length < 6) {
+            toast.error("Invalid Order ID format. Please check and try again.");
             return;
         }
 
@@ -741,7 +745,7 @@ export default function WalletPage() {
                 toast.error(res.data?.message || "Verification failed.");
             }
         } catch (err: any) {
-            const msg = err?.response?.data?.message || "Failed to verify transaction. Please check your Order ID or Pay ID.";
+            const msg = err?.response?.data?.message || "Failed to verify transaction. Please check your Order ID or Transaction ID.";
             toast.error(msg);
         } finally {
             setIsBinanceVerifying(false);
@@ -1330,7 +1334,7 @@ export default function WalletPage() {
                                     <span className="guide-arrow">→</span>
                                     <div className="guide-step">
                                         <span className="step-num binance-step-num">2</span>
-                                        <span>Enter Order ID or Pay ID</span>
+                                        <span>Enter Order ID or Transaction ID</span>
                                     </div>
                                 </div>
 
@@ -1361,14 +1365,14 @@ export default function WalletPage() {
                                         </button>
                                     </div>
                                     <p className="binance-notice-note">
-                                        ✨ <strong>No Amount Limits:</strong> Pay any amount of <strong>USDT</strong> via Binance Pay (Pay ID / Internal Transfer). After sending, paste your Binance <strong>Order ID</strong> or <strong>Pay ID</strong> below. The system will auto-detect the paid amount and credit your wallet instantly!
+                                        ✨ <strong>No Amount Limits:</strong> Pay any amount of <strong>USDT</strong> via Binance Pay (Pay ID / Internal Transfer). After sending, paste your Binance <strong>Order ID</strong> or <strong>Transaction ID</strong> below. The system will auto-detect the paid amount and credit your wallet instantly!
                                     </p>
                                 </div>
 
-                                {/* Order ID / Pay ID Input */}
+                                {/* Order ID Input */}
                                 <div className="field-group">
                                     <div className="field-label-row">
-                                        <label className="field-label">Binance Order ID / Pay ID</label>
+                                        <label className="field-label">Binance Order ID / Transaction ID</label>
                                         <span className="field-hint">Auto Amount Detection ⚡</span>
                                     </div>
                                     <div className="input-wrap">
@@ -1376,7 +1380,7 @@ export default function WalletPage() {
                                             type="text"
                                             value={binanceOrderId}
                                             onChange={(e) => setBinanceOrderId(e.target.value)}
-                                            placeholder="e.g. 426673175552442368 or Pay ID"
+                                            placeholder="e.g. 426673175552442368"
                                             className="text-input"
                                             style={{ paddingLeft: '16px', paddingRight: '16px' }}
                                         />

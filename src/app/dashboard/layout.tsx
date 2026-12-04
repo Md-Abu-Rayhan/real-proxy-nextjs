@@ -110,11 +110,16 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
     }, []);
 
     React.useEffect(() => {
+        const token = localStorage.getItem('auth_token');
+        if (!token) {
+            router.push('/login');
+            return;
+        }
         const email = localStorage.getItem('user_email');
         if (email) {
             setUserEmail(email);
         }
-    }, []);
+    }, [router]);
 
     const handleLogout = () => {
         localStorage.removeItem('auth_token');

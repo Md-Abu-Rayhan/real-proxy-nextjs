@@ -166,6 +166,9 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                             if (pMethod === 'ADMIN' || txType === 'ADMIN_ADJUST') {
                                 detectedMethod = 'Admin Adjustment';
                                 detectedNetwork = '';
+                            } else if (pMethod === 'PAYSTATION' || pMethod === 'PAYSTATION_BKASH') {
+                                detectedMethod = 'PayStation (bKash)';
+                                detectedNetwork = 'bKash / MFS';
                             } else if (pMethod === 'BKASH') {
                                 detectedMethod = 'bKash';
                                 detectedNetwork = 'MFS';
@@ -178,10 +181,10 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                             } else if (pMethod === 'EPS') {
                                 detectedMethod = 'EPS';
                                 detectedNetwork = 'Online Banking / Card';
-                            } else if (pMethod === 'BINANCE') {
+                            } else if (pMethod === 'BINANCE' || pMethod === 'BINANCE_PAY') {
                                 detectedMethod = 'Binance Pay';
                                 detectedNetwork = 'USDT';
-                            } else if (pMethod === 'CRYPTOMUS' || pMethod === 'CRYPTO') {
+                            } else if (pMethod.startsWith('CRYPTOMUS') || pMethod === 'CRYPTO') {
                                 detectedMethod = 'Cryptomus';
                                 detectedNetwork = latestTx.description?.replace(/Crypto Deposit\s*/i, '').replace(/[()]/g, '').trim() || 'Crypto / Blockchain';
                             } else if (txType === 'AFFILIATE_TRANSFER') {
@@ -223,8 +226,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     useEffect(() => {
         refreshWallet(true);
 
-        // Allow previewing modal via ?test_deposit=1 query parameter
-        if (typeof window !== 'undefined' && window.location.search.includes('test_deposit=1')) {
+        // Allow previewing modal via ?test_deposit=1 query parameter in development only
+        if (process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && window.location.search.includes('test_deposit=1')) {
             showDepositSuccess({
                 amountUsd: 15.00,
                 newBalanceUsd: 41.56,

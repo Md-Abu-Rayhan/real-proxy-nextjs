@@ -93,7 +93,9 @@ export default function DashboardOverviewPage() {
             if (infoRes.data?.proxyAccount) {
                 let liveKey = infoRes.data.proxyPassword;
                 try {
-                    const balRes = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(infoRes.data.proxyAccount)}${forceRefresh ? '&refresh=true' : ''}`);
+                    const balRes = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(infoRes.data.proxyAccount)}${forceRefresh ? '&refresh=true' : ''}`, {
+                        headers: { Authorization: `Bearer ${token}` }
+                    });
                     const prod = balRes.data?.data?.products?.residential;
                     if (prod?.proxy_key) liveKey = prod.proxy_key;
                     const bal = prod?.balance;
@@ -122,9 +124,15 @@ export default function DashboardOverviewPage() {
     const fetchPremiumData = useCallback(async (email: string, forceRefresh = false) => {
         setIsPremiumLoading(true);
         try {
-            const subRes = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`);
+            const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+            const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+            const subRes = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`, {
+                headers: authHeaders
+            });
             if (subRes.data?.success && subRes.data?.username) {
-                const liveRes = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(subRes.data.username)}${forceRefresh ? '&refresh=true' : ''}`);
+                const liveRes = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(subRes.data.username)}${forceRefresh ? '&refresh=true' : ''}`, {
+                    headers: authHeaders
+                });
                 if (liveRes.data?.success) {
                     setPremiumRemainingMb(liveRes.data.trafficRemainingMB ?? 0);
                     setPremiumLimitMb(liveRes.data.trafficLimitMB ?? 0);

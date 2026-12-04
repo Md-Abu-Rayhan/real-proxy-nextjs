@@ -326,7 +326,10 @@ const PremiumResidentialProxiesPage = () => {
         const fetchResidentialBalance = async (username: string) => {
             setIsBalanceLoading(true);
             try {
-                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${username}`);
+                const token = localStorage.getItem('auth_token');
+                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(username)}`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                });
                 const balance = res.data?.data?.products?.residential?.balance ?? null;
                 setResidentialBalance(balance);
             } catch (error) {
@@ -395,9 +398,12 @@ const PremiumResidentialProxiesPage = () => {
 
         const fetchSubUserInfo = async () => {
             const email = localStorage.getItem('user_email');
-            if (!email) return;
+            const token = localStorage.getItem('auth_token');
+            if (!email || !token) return;
             try {
-                const response = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${email}`);
+                const response = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
                 if (response.data && response.data.success) {
                     setSubUserInfo({
                         username: response.data.username,
@@ -423,8 +429,11 @@ const PremiumResidentialProxiesPage = () => {
         }
         setIsResettingKey(true);
         try {
+            const token = localStorage.getItem('auth_token');
             const res = await axios.post(
-                `${API_URL}/api/Premium/reset-subuser-password?email=${email}`
+                `${API_URL}/api/Premium/reset-subuser-password?email=${encodeURIComponent(email)}`,
+                {},
+                { headers: token ? { Authorization: `Bearer ${token}` } : {} }
             );
             if (res.data && res.data.success) {
                 setSubUserInfo({
@@ -459,7 +468,11 @@ const PremiumResidentialProxiesPage = () => {
         }
         setIsBalanceLoading(true);
         try {
-            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`);
+            const token = localStorage.getItem('auth_token');
+            const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`, {
+                headers: authHeaders
+            });
             if (res.data && res.data.success) {
                 const remainingMB = res.data.trafficRemainingMB ?? 0;
                 setResidentialBalance(remainingMB);
@@ -469,7 +482,9 @@ const PremiumResidentialProxiesPage = () => {
                 if (res.data.username && res.data.username !== user) {
                     const email = typeof window !== 'undefined' ? localStorage.getItem('user_email') : null;
                     if (email) {
-                        axios.get(`${API_URL}/api/Premium/subuser-info?email=${email}`)
+                        axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`, {
+                            headers: authHeaders
+                        })
                             .then(infoRes => {
                                 if (infoRes.data && infoRes.data.success) {
                                     setSubUserInfo({

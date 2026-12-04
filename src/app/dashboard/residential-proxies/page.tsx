@@ -324,7 +324,10 @@ const ResidentialProxiesPage = () => {
         const fetchResidentialBalance = async (username: string) => {
             setIsBalanceLoading(true);
             try {
-                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${username}`);
+                const token = localStorage.getItem('auth_token');
+                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(username)}`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                });
                 const balance = res.data?.data?.products?.residential?.balance ?? null;
                 setResidentialBalance(balance);
             } catch (error) {
@@ -486,10 +489,11 @@ const ResidentialProxiesPage = () => {
         if (!proxyInfo?.proxyAccount) return;
         setIsResettingKey(true);
         try {
+            const token = localStorage.getItem('auth_token');
             const res = await axios.post(
                 `${API_URL}/api/Proxy/reset_auth_key`,
                 { username: proxyInfo.proxyAccount },
-                { headers: { 'Content-Type': 'application/json' } }
+                { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }
             );
             const newKey = res.data?.data?.products?.residential?.proxy_key;
             if (newKey && proxyInfo) {
@@ -522,7 +526,10 @@ const ResidentialProxiesPage = () => {
         }
         setIsBalanceLoading(true);
         try {
-            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`);
+            const token = localStorage.getItem('auth_token');
+            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`, {
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            });
             const residential = res.data?.data?.products?.residential;
             setResidentialBalance(residential?.balance ?? null);
             setIsCachedBalance(Boolean(res.data?.ledger?.isCached));

@@ -5,7 +5,6 @@ import Footer from "@/components/layout/Footer";
 import ResidentialHero from "@/components/sections/ResidentialHero";
 import Pricing from "@/components/sections/Pricing";
 import ResidentialBenefits from "@/components/sections/ResidentialBenefits";
-import CheckoutSection from "@/components/sections/CheckoutSection";
 
 export const metadata = {
     title: "Residential Proxies - Real Proxy",
@@ -22,7 +21,6 @@ export default function ResidentialProxiesPage() {
                 <Pricing />
             </Suspense>
             <ResidentialBenefits />
-            {/* <CheckoutSection /> */}
 
             {/* Dynamic CTA at the bottom */}
             <section style={{ padding: '80px 0', background: '#041026', color: 'white' }}>
