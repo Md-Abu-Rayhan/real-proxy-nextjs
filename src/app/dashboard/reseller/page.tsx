@@ -246,7 +246,7 @@ export default function ResellerPage() {
 
     // Calculate Wholesale Costs
     const ratePerGb = selectedProxyType === 'Premium Residential'
-        ? (resellerStatus?.premiumResidentialRateUsd || 0.90)
+        ? (resellerStatus?.premiumResidentialRateUsd || 0.80)
         : (resellerStatus?.residentialRateUsd || 0.70);
 
     const totalCost = Number((bandwidthGb * ratePerGb).toFixed(2));
@@ -529,7 +529,7 @@ Please share wholesale tier pricing and activation instructions.`;
                                     >
                                         <div className="network-btn-title">Premium Residential</div>
                                         <div className="network-btn-rate">
-                                            ${(resellerStatus.premiumResidentialRateUsd || 0.90).toFixed(2)} / GB
+                                            ${(resellerStatus.premiumResidentialRateUsd || 0.80).toFixed(2)} / GB
                                         </div>
                                     </button>
                                 </div>
