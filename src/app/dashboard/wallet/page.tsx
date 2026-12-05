@@ -904,8 +904,8 @@ export default function WalletPage() {
                                 {isConvertingAffiliate ? 'Transferring...' : 'Transfer to Wallet →'}
                             </button>
                         ) : (
-                            <Link href="/dashboard/affiliate" className="stat-action-link text-muted">
-                                Earn with referrals →
+                            <Link href="/dashboard/affiliate" style={{ textDecoration: 'none', display: 'inline-flex', width: 'fit-content' }}>
+                                <span className="stat-action-link text-muted">Earn with referrals →</span>
                             </Link>
                         )}
                     </div>
@@ -1717,16 +1717,20 @@ export default function WalletPage() {
                 }
 
                 .stat-action-link {
+                    display: inline-flex;
+                    align-items: center;
                     font-size: 12px;
+                    line-height: 1.3;
                     color: #F59E0B;
                     font-weight: 600;
                     background: none;
                     border: none;
                     padding: 0;
-                    margin-top: 4px;
+                    margin: 0;
                     cursor: pointer;
                     text-align: left;
                     text-decoration: none;
+                    white-space: nowrap;
                 }
 
                 .stat-action-link:hover {
@@ -3218,6 +3222,7 @@ export default function WalletPage() {
                 }
 
                 :global(body.dark-mode) .stat-sub,
+                :global(body.dark-mode) .stat-action-link.text-muted,
                 :global(body.dark-mode) .field-hint,
                 :global(body.dark-mode) .channels-label,
                 :global(body.dark-mode) .crypto-sync-tip,

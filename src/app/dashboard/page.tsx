@@ -231,10 +231,6 @@ export default function DashboardOverviewPage() {
             {/* Top Header */}
             <header className="dash-hero-bar">
                 <div className="hero-left">
-                    <div className="network-status-badge">
-                        <span className="pulse-dot"></span>
-                        <span>Proxy Cloud: 100% Operational • 195+ Countries</span>
-                    </div>
                     <h1 className="hero-heading">
                         Welcome back, <span className="highlight-name">{userName}</span>
                     </h1>
@@ -621,34 +617,6 @@ export default function DashboardOverviewPage() {
                     border-radius: 18px;
                     padding: 18px 24px;
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03), 0 4px 12px rgba(0, 0, 0, 0.02);
-                }
-
-                .network-status-badge {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 7px;
-                    padding: 3px 10px;
-                    background: rgba(16, 185, 129, 0.08);
-                    border: 1px solid rgba(16, 185, 129, 0.2);
-                    border-radius: 20px;
-                    font-size: 11px;
-                    font-weight: 600;
-                    color: #059669;
-                    margin-bottom: 6px;
-                }
-
-                .pulse-dot {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                    background: #10B981;
-                    box-shadow: 0 0 6px #10B981;
-                    animation: pulseDot 2s infinite ease-in-out;
-                }
-
-                @keyframes pulseDot {
-                    0%, 100% { opacity: 1; transform: scale(1); }
-                    50% { opacity: 0.4; transform: scale(0.85); }
                 }
 
                 .hero-heading {

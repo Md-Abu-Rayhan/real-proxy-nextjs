@@ -323,22 +323,6 @@ const PremiumResidentialProxiesPage = () => {
             }
         };
 
-        const fetchResidentialBalance = async (username: string) => {
-            setIsBalanceLoading(true);
-            try {
-                const token = localStorage.getItem('auth_token');
-                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(username)}`, {
-                    headers: token ? { Authorization: `Bearer ${token}` } : {}
-                });
-                const balance = res.data?.data?.products?.residential?.balance ?? null;
-                setResidentialBalance(balance);
-            } catch (error) {
-                console.error('Error fetching residential balance:', error);
-            } finally {
-                setIsBalanceLoading(false);
-            }
-        };
-
         const fetchRegions = async () => {
             try {
                 const processData = (data: any[]) => {
@@ -455,7 +439,7 @@ const PremiumResidentialProxiesPage = () => {
     };
 
     // Fetch balance after subUserInfo is available
-    const refreshBalance = async (username?: string, isManual = false) => {
+    const refreshBalance = async (username?: string, isManual = false, forceSync = false) => {
         const user = username ?? subUserInfo?.username;
         if (!user || user === '...' || user === 'demo_username') return;
         if (isManual) {
@@ -470,7 +454,8 @@ const PremiumResidentialProxiesPage = () => {
         try {
             const token = localStorage.getItem('auth_token');
             const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
-            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`, {
+            const shouldRefresh = isManual || forceSync;
+            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${shouldRefresh ? '&refresh=true' : ''}`, {
                 headers: authHeaders
             });
             if (res.data && res.data.success) {
@@ -510,7 +495,7 @@ const PremiumResidentialProxiesPage = () => {
     useEffect(() => {
         const user = subUserInfo?.username;
         if (user) {
-            refreshBalance(user);
+            refreshBalance(user, false, true);
 
             const interval = setInterval(() => {
                 refreshBalance(user);
@@ -525,7 +510,7 @@ const PremiumResidentialProxiesPage = () => {
         const handlePurchased = () => {
             const user = subUserInfo?.username;
             if (user) {
-                refreshBalance(user);
+                refreshBalance(user, false, true);
             }
         };
         window.addEventListener('bandwidth-purchased', handlePurchased);

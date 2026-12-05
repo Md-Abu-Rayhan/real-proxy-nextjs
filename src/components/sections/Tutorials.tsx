@@ -22,6 +22,11 @@ const Tutorials = () => {
 
     const tutorials = [
         {
+            title: "Buy Residential GB Proxy Online | bKash, Nagad & Binance",
+            id: "PaETt9VU03Y",
+            url: "https://youtu.be/PaETt9VU03Y"
+        },
+        {
             title: "Realproxy.net Signup",
             id: "sKvu4EgSgnA",
             url: "https://youtu.be/sKvu4EgSgnA"

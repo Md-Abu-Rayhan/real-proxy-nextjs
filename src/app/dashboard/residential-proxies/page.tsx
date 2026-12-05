@@ -321,22 +321,6 @@ const ResidentialProxiesPage = () => {
             }
         };
 
-        const fetchResidentialBalance = async (username: string) => {
-            setIsBalanceLoading(true);
-            try {
-                const token = localStorage.getItem('auth_token');
-                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(username)}`, {
-                    headers: token ? { Authorization: `Bearer ${token}` } : {}
-                });
-                const balance = res.data?.data?.products?.residential?.balance ?? null;
-                setResidentialBalance(balance);
-            } catch (error) {
-                console.error('Error fetching residential balance:', error);
-            } finally {
-                setIsBalanceLoading(false);
-            }
-        };
-
         // Fetch regions from API
         const fetchRegions = async () => {
             try {
@@ -513,7 +497,7 @@ const ResidentialProxiesPage = () => {
     };
 
     // Fetch balance after proxyInfo is available
-    const refreshBalance = async (username?: string, isManual = false) => {
+    const refreshBalance = async (username?: string, isManual = false, forceSync = false) => {
         const user = username ?? proxyInfo?.proxyAccount;
         if (!user) return;
         if (isManual) {
@@ -527,7 +511,8 @@ const ResidentialProxiesPage = () => {
         setIsBalanceLoading(true);
         try {
             const token = localStorage.getItem('auth_token');
-            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`, {
+            const shouldRefresh = isManual || forceSync;
+            const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}${shouldRefresh ? '&refresh=true' : ''}`, {
                 headers: token ? { Authorization: `Bearer ${token}` } : {}
             });
             const residential = res.data?.data?.products?.residential;
@@ -546,7 +531,7 @@ const ResidentialProxiesPage = () => {
 
     useEffect(() => {
         if (proxyInfo?.proxyAccount) {
-            refreshBalance(proxyInfo.proxyAccount);
+            refreshBalance(proxyInfo.proxyAccount, false, true);
         }
     }, [proxyInfo?.proxyAccount]);
 
@@ -554,7 +539,7 @@ const ResidentialProxiesPage = () => {
     useEffect(() => {
         const handlePurchased = () => {
             if (proxyInfo?.proxyAccount) {
-                refreshBalance(proxyInfo.proxyAccount);
+                refreshBalance(proxyInfo.proxyAccount, false, true);
             }
         };
         window.addEventListener('bandwidth-purchased', handlePurchased);

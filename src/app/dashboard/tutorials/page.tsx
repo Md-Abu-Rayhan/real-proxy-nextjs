@@ -33,6 +33,15 @@ interface TutorialVideo {
 
 const TUTORIALS_DATA: TutorialVideo[] = [
     {
+        id: '9',
+        youtubeId: 'PaETt9VU03Y',
+        title: 'Buy Residential GB Proxy Online (bKash, Nagad & Binance)',
+        description: 'Step-by-step guide to buying residential GB proxy plans online with bKash, Nagad, and Binance Pay.',
+        category: 'Payment & Billing',
+        duration: '5:07',
+        url: 'https://youtu.be/PaETt9VU03Y'
+    },
+    {
         id: '1',
         youtubeId: 'sKvu4EgSgnA',
         title: 'Realproxy.net Account Signup & Overview',
