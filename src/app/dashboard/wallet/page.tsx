@@ -1021,12 +1021,11 @@ export default function WalletPage() {
                                 <div className="field-group">
                                     <div className="field-label-row">
                                         <label className="field-label">Quick Select (BDT)</label>
-                                        <span className="field-hint">Minimum Deposit: ৳300 BDT (~${(300 / rate).toFixed(2)} USD)</span>
+                                        <span className="field-hint">Minimum Deposit: ৳300 BDT</span>
                                     </div>
                                     <div className="presets-row">
                                         {[300, 500, 1000, 2500, 5000].map((amt) => {
                                             const isSelected = customBdt === amt.toString();
-                                            const usd = (amt / rate).toFixed(0);
                                             return (
                                                 <button
                                                     key={amt}
@@ -1035,7 +1034,6 @@ export default function WalletPage() {
                                                     className={`preset-btn preset-bkash ${isSelected ? 'selected selected-bkash' : ''}`}
                                                 >
                                                     <span className="preset-bdt">৳{amt.toLocaleString()}</span>
-                                                    <span className="preset-usd">≈ ${usd} USD</span>
                                                 </button>
                                             );
                                         })}
@@ -1145,12 +1143,11 @@ export default function WalletPage() {
                                 <div className="field-group">
                                     <div className="field-label-row">
                                         <label className="field-label">Quick Select (BDT)</label>
-                                        <span className="field-hint">Minimum Deposit: ৳135 ($1.00 USD)</span>
+                                        <span className="field-hint">Minimum Deposit: ৳135 BDT</span>
                                     </div>
                                     <div className="presets-row">
                                         {[135, 500, 1000, 2500, 5000].map((amt) => {
                                             const isSelected = customBdt === amt.toString();
-                                            const usd = (amt / rate).toFixed(0);
                                             return (
                                                 <button
                                                     key={amt}
@@ -1159,7 +1156,6 @@ export default function WalletPage() {
                                                     className={`preset-btn preset-eps ${isSelected ? 'selected selected-eps' : ''}`}
                                                 >
                                                     <span className="preset-bdt">৳{amt.toLocaleString()}</span>
-                                                    <span className="preset-usd">≈ ${usd} USD</span>
                                                 </button>
                                             );
                                         })}
@@ -1184,7 +1180,7 @@ export default function WalletPage() {
                                     </div>
                                     {customBdt !== '' && Number(customBdt) < 135 && (
                                         <div className="min-bdt-warning eps-warning">
-                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳135 BDT ($1.00 USD)
+                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳135 BDT
                                         </div>
                                     )}
                                 </div>
@@ -2112,7 +2108,7 @@ export default function WalletPage() {
                     gap: 3px;
                     cursor: pointer;
                     transition: all 0.2s;
-                    min-height: 54px;
+                    min-height: 46px;
                     justify-content: center;
                 }
 
