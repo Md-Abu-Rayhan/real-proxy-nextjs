@@ -1,0 +1,259 @@
+{
+  "info": {
+    "_postman_id": "9f8b2a10-4c7d-4e92-b1a3-6d8e5f2011a4",
+    "name": "Realproxy Public GB Balance Checker API (v1)",
+    "description": "Public, read-only, live GB balance checker API for Realproxy resellers and bots.\n\nEndpoint: POST https://realproxy.net/api/v1/usage/check\nPrefix Auto-Detection:\n- RP* => residential\n- PR* => premium_residential\n\nRate limit: 30 requests/minute per IP.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://realproxy.net",
+      "type": "string"
+    },
+    {
+      "key": "residentialUsername",
+      "value": "RP00001234",
+      "type": "string"
+    },
+    {
+      "key": "premiumUsername",
+      "value": "PR123456",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Check Residential Balance (RP Prefix)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{residentialUsername}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/usage/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "usage",
+            "check"
+          ]
+        },
+        "description": "Fetches live remaining GB balance for a Standard Residential account (RP prefix)."
+      },
+      "response": [
+        {
+          "name": "200 OK - Residential Balance",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"RP00001234\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usage/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usage",
+                "check"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"success\": true,\n  \"data\": {\n    \"username\": \"RP00001234\",\n    \"type\": \"residential\",\n    \"status\": \"active\",\n    \"remaining_gb\": 8.75\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "2. Check Premium Residential Balance (PR Prefix)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{premiumUsername}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/usage/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "usage",
+            "check"
+          ]
+        },
+        "description": "Fetches live remaining GB balance for a Premium Residential account (PR prefix)."
+      },
+      "response": [
+        {
+          "name": "200 OK - Premium Residential Balance",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"PR123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usage/check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usage",
+                "check"
+              ]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "body": "{\n  \"success\": true,\n  \"data\": {\n    \"username\": \"PR123456\",\n    \"type\": \"premium_residential\",\n    \"status\": \"active\",\n    \"remaining_gb\": 4.25\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "3. Validation Test - Invalid Prefix or Email (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"user@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/usage/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "usage",
+            "check"
+          ]
+        },
+        "description": "Verifies emails and non-RP/PR prefixes are rejected with HTTP 400 Bad Request."
+      }
+    },
+    {
+      "name": "4. Lookup Test - Account Not Found (404)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"RP99999999\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/usage/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "usage",
+            "check"
+          ]
+        },
+        "description": "Verifies unknown RP/PR accounts return HTTP 404 without leaking internal details."
+      }
+    },
+    {
+      "name": "5. Security Test - Reject GET Method (405)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/usage/check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "usage",
+            "check"
+          ]
+        },
+        "description": "Verifies non-POST methods are rejected with HTTP 405 Method Not Allowed."
+      }
+    }
+  ]
+}

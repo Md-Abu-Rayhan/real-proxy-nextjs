@@ -34,39 +34,39 @@ const ResidentialPricing = () => {
             
             if (planGb.includes('100GB')) {
                 packageId = "res_100gb";
-                amount = 120 * 125; // 120 USD * 125 BDT
+                amount = 120 * 135; // 120 USD * 135 BDT
             }
             else if (planGb.includes('50GB') || planGb.includes('40GB')) {
                 packageId = "res_50gb";
-                amount = (planGb.includes('40GB') ? 56 : 65) * 125;
+                amount = (planGb.includes('40GB') ? 56 : 65) * 135;
             }
             else if (planGb.includes('10GB')) {
                 packageId = "res_10gb";
-                amount = 18 * 125;
+                amount = 18 * 135;
             }
             else if (planGb.includes('5GB')) {
                 packageId = "res_5gb";
-                amount = 10 * 125;
+                amount = 10 * 135;
             }
             else if (planGb.includes('300GB')) {
                 packageId = "res_300gb";
-                amount = 270 * 125;
+                amount = 270 * 135;
             }
             else if (planGb.includes('600GB')) {
                 packageId = "res_600gb";
-                amount = 480 * 125;
+                amount = 480 * 135;
             }
             else if (planValue >= 5000) {
                 packageId = "res_5000gb";
-                amount = 3000 * 125;
+                amount = 3000 * 135;
             }
             else if (planValue >= 3000) {
                 packageId = "res_3000gb";
-                amount = 1950 * 125;
+                amount = 1950 * 135;
             }
             else if (planValue >= 1000) {
                 packageId = "res_1000gb";
-                amount = 700 * 125;
+                amount = 700 * 135;
             }
 
             const response = await axios.post(`${apiUrl}/api/Payment/initialize-secure`, {

@@ -5,6 +5,7 @@ import { API_URL } from '@/lib/config';
 import {
     Info,
     ChevronDown,
+    ChevronLeft,
     ChevronRight,
     Globe,
     Copy,
@@ -28,6 +29,7 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import LoadingDashboard from "@/components/common/LoadingDashboard";
 import { motion, AnimatePresence } from "framer-motion";
+import { triggerPickBandwidthModal } from '@/components/ui/PickBandwidthModal';
 
 interface ProxyInfo {
     proxyAccount: string;
@@ -71,6 +73,8 @@ const PremiumResidentialProxiesPage = () => {
     const [residentialBalance, setResidentialBalance] = useState<number | null>(null);
     const [residentialProxyKey, setResidentialProxyKey] = useState<string | null>(null);
     const [isBalanceLoading, setIsBalanceLoading] = useState(false);
+    const [isCachedBalance, setIsCachedBalance] = useState(false);
+    const lastRefreshTimeRef = useRef<number>(0);
     const [regions, setRegions] = useState<Region[]>([]);
     const [selectedCountry, setSelectedCountry] = useState<Region | null>(null);
     const [isRegionsLoading, setIsRegionsLoading] = useState(true);
@@ -111,6 +115,16 @@ const PremiumResidentialProxiesPage = () => {
     const [isMounted, setIsMounted] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
 
+    // Statistics Tab State
+    const [statsPreset, setStatsPreset] = useState<'last_hour' | 'last_24h' | '7d' | '30d' | '90d' | 'custom'>('last_24h');
+    const [statsCustomFrom, setStatsCustomFrom] = useState('');
+    const [statsCustomTo, setStatsCustomTo] = useState('');
+    const [statsData, setStatsData] = useState<any>(null);
+    const [isStatsLoading, setIsStatsLoading] = useState(false);
+    const [tableSearch, setTableSearch] = useState('');
+    const [statsPage, setStatsPage] = useState<number>(1);
+    const [statsPageSize, setStatsPageSize] = useState<number>(10);
+
     useEffect(() => {
         setIsMounted(true);
         const checkDarkMode = () => {
@@ -131,6 +145,121 @@ const PremiumResidentialProxiesPage = () => {
             observer.disconnect();
         };
     }, []);
+
+    // Statistics Fetch Function
+    const fetchStatistics = async (preset = statsPreset, customFrom = statsCustomFrom, customTo = statsCustomTo) => {
+        setIsStatsLoading(true);
+        try {
+            let dateFrom = '';
+            let dateTo = '';
+            let granularity = 'hour';
+
+            const now = new Date();
+            dateTo = now.toISOString();
+
+            if (preset === 'last_hour') {
+                const from = new Date(now.getTime() - 60 * 60 * 1000);
+                dateFrom = from.toISOString();
+                granularity = 'minute';
+            } else if (preset === 'last_24h') {
+                const from = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+                dateFrom = from.toISOString();
+                granularity = 'hour';
+            } else if (preset === '7d') {
+                const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                dateFrom = from.toISOString();
+                granularity = 'hour';
+            } else if (preset === '30d') {
+                const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+                dateFrom = from.toISOString();
+                granularity = 'day';
+            } else if (preset === '90d') {
+                const from = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+                dateFrom = from.toISOString();
+                granularity = 'day';
+            } else if (preset === 'custom' && customFrom && customTo) {
+                dateFrom = new Date(customFrom).toISOString();
+                dateTo = new Date(customTo).toISOString();
+                granularity = 'hour';
+            }
+
+            const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+            const email = typeof window !== 'undefined' ? localStorage.getItem('user_email') || '' : '';
+
+            const res = await axios.get(`${API_URL}/api/Premium/statistics`, {
+                params: {
+                    email,
+                    serviceType: 'RESIDENTIAL-PREMIUM',
+                    granularity,
+                    dateFrom,
+                    dateTo
+                },
+                headers: token ? { Authorization: `Bearer ${token}` } : {}
+            });
+
+            if (res.data) {
+                setStatsData(res.data);
+            }
+        } catch (err) {
+            console.error("Error fetching premium proxy statistics:", err);
+        } finally {
+            setIsStatsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (activeTab === 'Statistics') {
+            fetchStatistics();
+        }
+    }, [activeTab, statsPreset]);
+
+    const handleExportCSV = () => {
+        const docs = statsData?.perSubuserHostCountry?.documents || [];
+        if (!docs.length) {
+            toast.error("No data to export");
+            return;
+        }
+
+        const headers = ["User", "Country", "Host", "Total Requests", "Successful Requests", "Failed Requests", "Success Rate (%)", "Bandwidth (Bytes)", "Avg Latency (ms)"];
+        const rows = docs.map((d: any) => [
+            d.email || d.subUserId || '',
+            d.country || '',
+            d.host || '',
+            d.totalRequests || 0,
+            d.successfulRequests || 0,
+            d.failedRequests || 0,
+            d.successRate || 0,
+            d.bandwidthBytes || 0,
+            d.avgLatency || 0
+        ]);
+
+        const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map((r: any) => r.join(","))].join("\n");
+        const encodedUri = encodeURI(csvContent);
+        const link = document.createElement("a");
+        link.setAttribute("href", encodedUri);
+        link.setAttribute("download", `premium_proxy_statistics_${statsPreset}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        toast.success("CSV exported successfully!");
+    };
+
+    const formatBytes = (bytes: number): string => {
+        if (!bytes || bytes === 0) return '0 MB';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    };
+
+    const getCountryFlag = (countryCode: string): string => {
+        if (!countryCode || countryCode.length !== 2) return '🌐';
+        const codePoints = countryCode
+            .toUpperCase()
+            .split('')
+            .map(char => 127397 + char.charCodeAt(0));
+        return String.fromCodePoint(...codePoints);
+    };
 
     const theme = isDarkMode ? {
         bg: '#0F172A',
@@ -197,7 +326,10 @@ const PremiumResidentialProxiesPage = () => {
         const fetchResidentialBalance = async (username: string) => {
             setIsBalanceLoading(true);
             try {
-                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${username}`);
+                const token = localStorage.getItem('auth_token');
+                const res = await axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(username)}`, {
+                    headers: token ? { Authorization: `Bearer ${token}` } : {}
+                });
                 const balance = res.data?.data?.products?.residential?.balance ?? null;
                 setResidentialBalance(balance);
             } catch (error) {
@@ -266,9 +398,12 @@ const PremiumResidentialProxiesPage = () => {
 
         const fetchSubUserInfo = async () => {
             const email = localStorage.getItem('user_email');
-            if (!email) return;
+            const token = localStorage.getItem('auth_token');
+            if (!email || !token) return;
             try {
-                const response = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${email}`);
+                const response = await axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
                 if (response.data && response.data.success) {
                     setSubUserInfo({
                         username: response.data.username,
@@ -294,8 +429,11 @@ const PremiumResidentialProxiesPage = () => {
         }
         setIsResettingKey(true);
         try {
+            const token = localStorage.getItem('auth_token');
             const res = await axios.post(
-                `${API_URL}/api/Premium/reset-subuser-password?email=${email}`
+                `${API_URL}/api/Premium/reset-subuser-password?email=${encodeURIComponent(email)}`,
+                {},
+                { headers: token ? { Authorization: `Bearer ${token}` } : {} }
             );
             if (res.data && res.data.success) {
                 setSubUserInfo({
@@ -317,21 +455,36 @@ const PremiumResidentialProxiesPage = () => {
     };
 
     // Fetch balance after subUserInfo is available
-    const refreshBalance = async (username?: string) => {
+    const refreshBalance = async (username?: string, isManual = false) => {
         const user = username ?? subUserInfo?.username;
         if (!user || user === '...' || user === 'demo_username') return;
+        if (isManual) {
+            const now = Date.now();
+            if (now - lastRefreshTimeRef.current < 30000) {
+                toast('Balance was just synced. Please wait a few seconds.', { icon: '⏳' });
+                return;
+            }
+            lastRefreshTimeRef.current = now;
+        }
         setIsBalanceLoading(true);
         try {
-            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${user}`);
+            const token = localStorage.getItem('auth_token');
+            const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
+            const res = await axios.get(`${API_URL}/api/Premium/subuser-live-usage?username=${encodeURIComponent(user)}${isManual ? '&refresh=true' : ''}`, {
+                headers: authHeaders
+            });
             if (res.data && res.data.success) {
                 const remainingMB = res.data.trafficRemainingMB ?? 0;
                 setResidentialBalance(remainingMB);
+                setIsCachedBalance(Boolean(res.data.isCached));
 
                 // If auto-healing created a new sub-user username, auto-sync credentials on UI
                 if (res.data.username && res.data.username !== user) {
                     const email = typeof window !== 'undefined' ? localStorage.getItem('user_email') : null;
                     if (email) {
-                        axios.get(`${API_URL}/api/Premium/subuser-info?email=${email}`)
+                        axios.get(`${API_URL}/api/Premium/subuser-info?email=${encodeURIComponent(email)}`, {
+                            headers: authHeaders
+                        })
                             .then(infoRes => {
                                 if (infoRes.data && infoRes.data.success) {
                                     setSubUserInfo({
@@ -365,6 +518,18 @@ const PremiumResidentialProxiesPage = () => {
 
             return () => clearInterval(interval);
         }
+    }, [subUserInfo?.username]);
+
+    // Auto-refresh balance when bandwidth is purchased
+    useEffect(() => {
+        const handlePurchased = () => {
+            const user = subUserInfo?.username;
+            if (user) {
+                refreshBalance(user);
+            }
+        };
+        window.addEventListener('bandwidth-purchased', handlePurchased);
+        return () => window.removeEventListener('bandwidth-purchased', handlePurchased);
     }, [subUserInfo?.username]);
 
     useEffect(() => {
@@ -662,12 +827,17 @@ const PremiumResidentialProxiesPage = () => {
                                         ? `${(residentialBalance / 1000).toFixed(2)} GB`
                                         : `${Number(residentialBalance.toFixed(2))} MB`
                                 }
+                                {isCachedBalance && (
+                                    <span style={{ marginLeft: 6, fontSize: 10, color: '#D97706', fontWeight: 600 }} title="Provider sync delayed - showing last known balance">
+                                        (Cached)
+                                    </span>
+                                )}
                             </span>
                         ) : (
                             <span style={{ color: '#aaa', fontSize: '14px' }}>—</span>
                         )}
                         <button
-                            onClick={() => refreshBalance()}
+                            onClick={() => refreshBalance(undefined, true)}
                             disabled={isBalanceLoading}
                             title="Refresh balance"
                             className="balance-refresh-btn"
@@ -676,7 +846,7 @@ const PremiumResidentialProxiesPage = () => {
                         </button>
                     </div>
                     <button
-                        onClick={() => router.push('/residential-proxies?recharge=true&type=static#bandwidth-section')}
+                        onClick={() => triggerPickBandwidthModal('Premium Residential')}
                         className="header-refill-btn"
                     >
                         Refill Balance
@@ -1161,10 +1331,391 @@ const PremiumResidentialProxiesPage = () => {
                     </div>
                 </div>
             ) : (
-                <div style={{ padding: '120px 40px', textAlign: 'center', color: theme.textMuted, backgroundColor: theme.card, borderRadius: '12px', border: `1px solid ${theme.border}`, boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                    <RefreshCw size={48} style={{ opacity: 0.1, marginBottom: '24px' }} />
-                    <div style={{ fontSize: '18px', fontWeight: '600', color: theme.text, marginBottom: '8px' }}>No Data Available</div>
-                    <div style={{ fontSize: '14px', color: theme.textMuted }}>Statistics dynamic data will be displayed once there is usage.</div>
+                <div className="statistics-dashboard" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                    {/* Top Control Bar */}
+                    <div style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '16px',
+                        backgroundColor: theme.card,
+                        border: `1px solid ${theme.border}`,
+                        borderRadius: '12px',
+                        padding: '16px 24px',
+                        boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                    }}>
+                        {/* Time Preset Pills */}
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                            {[
+                                { id: 'last_hour', label: 'Last hour' },
+                                { id: 'last_24h', label: 'Last 24 h' },
+                                { id: '7d', label: '7 days' },
+                                { id: '30d', label: '30 days' },
+                                { id: '90d', label: '90 days' },
+                            ].map(pill => (
+                                <button
+                                    key={pill.id}
+                                    onClick={() => { setStatsPreset(pill.id as any); setStatsPage(1); }}
+                                    style={{
+                                        padding: '8px 16px',
+                                        borderRadius: '8px',
+                                        fontSize: '13px',
+                                        fontWeight: '600',
+                                        border: statsPreset === pill.id ? '1px solid #FFA800' : `1px solid ${theme.border}`,
+                                        backgroundColor: statsPreset === pill.id ? (isDarkMode ? '#3A2703' : '#FFF9E6') : theme.card,
+                                        color: statsPreset === pill.id ? '#D97706' : theme.text,
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s'
+                                    }}
+                                >
+                                    {pill.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                            <button
+                                onClick={handleExportCSV}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '8px 16px',
+                                    borderRadius: '8px',
+                                    fontSize: '13px',
+                                    fontWeight: '600',
+                                    border: `1px solid ${theme.border}`,
+                                    backgroundColor: theme.card,
+                                    color: theme.text,
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                <Download size={14} /> Export CSV
+                            </button>
+                            <button
+                                onClick={() => fetchStatistics()}
+                                disabled={isStatsLoading}
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '6px',
+                                    padding: '8px 16px',
+                                    borderRadius: '8px',
+                                    fontSize: '13px',
+                                    fontWeight: '600',
+                                    border: 'none',
+                                    backgroundColor: '#FFA800',
+                                    color: '#000000',
+                                    cursor: isStatsLoading ? 'not-allowed' : 'pointer'
+                                }}
+                            >
+                                <RefreshCw size={14} className={isStatsLoading ? 'animate-spin' : ''} /> {isStatsLoading ? 'Loading...' : 'Refresh'}
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Summary Metric Cards */}
+                    {(() => {
+                        const docs = statsData?.perSubuserHostCountry?.documents || [];
+                        const periodDocs = statsData?.perPeriod?.documents || [];
+                        
+                        let totalReq = 0;
+                        let successReq = 0;
+                        let failedReq = 0;
+                        let totalBytes = 0;
+
+                        if (docs.length > 0) {
+                            docs.forEach((d: any) => {
+                                totalReq += d.totalRequests || 0;
+                                successReq += d.successfulRequests || 0;
+                                failedReq += d.failedRequests || 0;
+                                totalBytes += d.bandwidthBytes || 0;
+                            });
+                        } else if (periodDocs.length > 0) {
+                            periodDocs.forEach((d: any) => {
+                                totalReq += d.totalRequests || 0;
+                                successReq += d.successfulRequests || 0;
+                                failedReq += d.failedRequests || 0;
+                                totalBytes += d.bandwidthBytes || 0;
+                            });
+                        }
+
+                        const overallSuccessRate = totalReq > 0 ? ((successReq / totalReq) * 100).toFixed(1) : '100';
+
+                        return (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+                                <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                                    <div style={{ fontSize: '13px', color: theme.textMuted, fontWeight: '500', marginBottom: '8px' }}>Total Bandwidth</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', color: theme.text }}>{formatBytes(totalBytes)}</div>
+                                </div>
+                                <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                                    <div style={{ fontSize: '13px', color: theme.textMuted, fontWeight: '500', marginBottom: '8px' }}>Total Requests</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', color: theme.text }}>{totalReq.toLocaleString()}</div>
+                                </div>
+                                <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                                    <div style={{ fontSize: '13px', color: theme.textMuted, fontWeight: '500', marginBottom: '8px' }}>Successful / Failed</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', color: theme.text }}>
+                                        <span style={{ color: '#10B981' }}>{successReq.toLocaleString()}</span>
+                                        <span style={{ color: theme.textMuted, fontSize: '18px', margin: '0 6px' }}>/</span>
+                                        <span style={{ color: '#EF4444' }}>{failedReq.toLocaleString()}</span>
+                                    </div>
+                                </div>
+                                <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                                    <div style={{ fontSize: '13px', color: theme.textMuted, fontWeight: '500', marginBottom: '8px' }}>Success Rate</div>
+                                    <div style={{ fontSize: '24px', fontWeight: '700', color: '#FFA800' }}>{overallSuccessRate}%</div>
+                                </div>
+                            </div>
+                        );
+                    })()}
+
+                    {/* Analytics Table */}
+                    <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
+                            <div>
+                                <h3 style={{ fontSize: '18px', fontWeight: '700', color: theme.text }}>Requests Analytics</h3>
+                                <p style={{ fontSize: '13px', color: theme.textMuted, marginTop: '2px' }}>Detailed traffic breakdown by host and country for Premium Residential Proxies</p>
+                            </div>
+                            <div style={{ position: 'relative', minWidth: '240px' }}>
+                                <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: theme.textMuted }} />
+                                <input
+                                    type="text"
+                                    placeholder="Search host or email..."
+                                    value={tableSearch}
+                                    onChange={(e) => {
+                                        setTableSearch(e.target.value);
+                                        setStatsPage(1);
+                                    }}
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 12px 8px 36px',
+                                        borderRadius: '8px',
+                                        border: `1px solid ${theme.border}`,
+                                        backgroundColor: theme.input,
+                                        color: theme.text,
+                                        fontSize: '13px',
+                                        outline: 'none'
+                                    }}
+                                />
+                            </div>
+                        </div>
+
+                        {isStatsLoading ? (
+                            <div style={{ padding: '60px', textAlign: 'center', color: theme.textMuted }}>
+                                <Loader2 size={28} className="animate-spin" style={{ margin: '0 auto 12px' }} />
+                                <div>Loading statistics data...</div>
+                            </div>
+                        ) : (() => {
+                            const rawDocs = statsData?.perSubuserHostCountry?.documents || [];
+                            const filteredDocs = rawDocs.filter((d: any) => {
+                                if (!tableSearch) return true;
+                                const query = tableSearch.toLowerCase();
+                                return (d.host && d.host.toLowerCase().includes(query)) ||
+                                       (d.email && d.email.toLowerCase().includes(query)) ||
+                                       (d.subUserId && d.subUserId.toLowerCase().includes(query)) ||
+                                       (d.country && d.country.toLowerCase().includes(query));
+                            });
+
+                            if (!filteredDocs.length) {
+                                return (
+                                    <div style={{ padding: '60px 20px', textAlign: 'center', color: theme.textMuted }}>
+                                        <RefreshCw size={40} style={{ opacity: 0.15, marginBottom: '16px' }} />
+                                        <div style={{ fontSize: '16px', fontWeight: '600', color: theme.text, marginBottom: '4px' }}>No Traffic Logged Yet</div>
+                                        <div style={{ fontSize: '13px', color: theme.textMuted }}>Statistics dynamic data will be displayed once there is proxy usage.</div>
+                                    </div>
+                                );
+                            }
+
+                            const totalRows = filteredDocs.length;
+                            const totalPages = Math.max(1, Math.ceil(totalRows / statsPageSize));
+                            const safePage = Math.min(statsPage, totalPages);
+                            const startIndex = (safePage - 1) * statsPageSize;
+                            const endIndex = Math.min(startIndex + statsPageSize, totalRows);
+                            const paginatedDocs = filteredDocs.slice(startIndex, endIndex);
+
+                            return (
+                                <div>
+                                    <div style={{ overflowX: 'auto' }}>
+                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                                            <thead>
+                                                <tr style={{ borderBottom: `1px solid ${theme.border}`, color: theme.textMuted, fontWeight: '600' }}>
+                                                    <th style={{ padding: '12px 16px' }}>User</th>
+                                                    <th style={{ padding: '12px 16px' }}>Country</th>
+                                                    <th style={{ padding: '12px 16px' }}>Host</th>
+                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Total</th>
+                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Success Rate</th>
+                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Bandwidth</th>
+                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Avg Latency</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {paginatedDocs.map((row: any, idx: number) => (
+                                                    <tr key={idx} style={{ borderBottom: `1px solid ${theme.border}`, transition: 'background 0.15s' }}>
+                                                        <td style={{ padding: '14px 16px', color: theme.text, fontWeight: '500' }}>{row.email || row.subUserId || '—'}</td>
+                                                        <td style={{ padding: '14px 16px', color: theme.text }}>
+                                                            <span style={{ marginRight: '6px' }}>{getCountryFlag(row.country)}</span>
+                                                            {row.country ? row.country.toUpperCase() : 'Global'}
+                                                        </td>
+                                                        <td style={{ padding: '14px 16px', color: theme.text, fontFamily: 'monospace', fontSize: '12px' }}>{row.host || '—'}</td>
+                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.text, fontWeight: '600' }}>{(row.totalRequests || 0).toLocaleString()}</td>
+                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: row.successRate >= 90 ? '#10B981' : (row.successRate >= 75 ? '#F59E0B' : '#EF4444'), fontWeight: '600' }}>
+                                                            {row.successRate !== undefined ? `${row.successRate}%` : '—'}
+                                                        </td>
+                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.text }}>{formatBytes(row.bandwidthBytes || 0)}</td>
+                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.textMuted }}>{row.avgLatency ? `${(row.avgLatency / 1000).toFixed(2)} s` : '—'}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {/* Pagination Controls */}
+                                    <div style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        flexWrap: 'wrap',
+                                        gap: '12px',
+                                        paddingTop: '16px',
+                                        borderTop: `1px solid ${theme.border}`,
+                                        marginTop: '12px'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: '13px', color: theme.textMuted }}>
+                                                Showing <strong>{totalRows === 0 ? 0 : startIndex + 1}</strong> to <strong>{endIndex}</strong> of <strong>{totalRows}</strong> entries
+                                            </span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <span style={{ fontSize: '12px', color: theme.textMuted }}>Rows per page:</span>
+                                                <select
+                                                    value={statsPageSize}
+                                                    onChange={(e) => {
+                                                        setStatsPageSize(Number(e.target.value));
+                                                        setStatsPage(1);
+                                                    }}
+                                                    style={{
+                                                        padding: '4px 8px',
+                                                        borderRadius: '6px',
+                                                        border: `1px solid ${theme.border}`,
+                                                        backgroundColor: theme.input,
+                                                        color: theme.text,
+                                                        fontSize: '12px',
+                                                        cursor: 'pointer',
+                                                        outline: 'none'
+                                                    }}
+                                                >
+                                                    <option value={10}>10</option>
+                                                    <option value={25}>25</option>
+                                                    <option value={50}>50</option>
+                                                    <option value={100}>100</option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {totalPages > 1 && (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStatsPage(p => Math.max(1, p - 1))}
+                                                    disabled={safePage <= 1}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        padding: '6px 12px',
+                                                        borderRadius: '6px',
+                                                        border: `1px solid ${theme.border}`,
+                                                        backgroundColor: theme.card,
+                                                        color: safePage <= 1 ? theme.textMuted : theme.text,
+                                                        fontSize: '12.5px',
+                                                        fontWeight: '600',
+                                                        cursor: safePage <= 1 ? 'not-allowed' : 'pointer',
+                                                        opacity: safePage <= 1 ? 0.45 : 1,
+                                                        transition: 'all 0.15s'
+                                                    }}
+                                                >
+                                                    <ChevronLeft size={14} />
+                                                    <span>Prev</span>
+                                                </button>
+
+                                                {(() => {
+                                                    const pages: (number | string)[] = [];
+                                                    if (totalPages <= 5) {
+                                                        for (let i = 1; i <= totalPages; i++) pages.push(i);
+                                                    } else {
+                                                        if (safePage <= 3) {
+                                                            pages.push(1, 2, 3, 4, '...', totalPages);
+                                                        } else if (safePage >= totalPages - 2) {
+                                                            pages.push(1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+                                                        } else {
+                                                            pages.push(1, '...', safePage - 1, safePage, safePage + 1, '...', totalPages);
+                                                        }
+                                                    }
+
+                                                    return pages.map((p, pIdx) => {
+                                                        if (typeof p === 'string') {
+                                                            return (
+                                                                <span key={`dots-${pIdx}`} style={{ padding: '0 4px', color: theme.textMuted, fontSize: '12px' }}>
+                                                                    ...
+                                                                </span>
+                                                            );
+                                                        }
+                                                        const isCurrent = p === safePage;
+                                                        return (
+                                                            <button
+                                                                key={p}
+                                                                type="button"
+                                                                onClick={() => setStatsPage(p)}
+                                                                style={{
+                                                                    minWidth: '32px',
+                                                                    height: '32px',
+                                                                    padding: '0 6px',
+                                                                    borderRadius: '6px',
+                                                                    border: isCurrent ? '1px solid #FFA800' : `1px solid ${theme.border}`,
+                                                                    backgroundColor: isCurrent ? (isDarkMode ? '#3A2703' : '#FFF9E6') : theme.card,
+                                                                    color: isCurrent ? '#D97706' : theme.text,
+                                                                    fontSize: '12.5px',
+                                                                    fontWeight: isCurrent ? '700' : '500',
+                                                                    cursor: 'pointer',
+                                                                    transition: 'all 0.15s'
+                                                                }}
+                                                            >
+                                                                {p}
+                                                            </button>
+                                                        );
+                                                    });
+                                                })()}
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStatsPage(p => Math.min(totalPages, p + 1))}
+                                                    disabled={safePage >= totalPages}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: '4px',
+                                                        padding: '6px 12px',
+                                                        borderRadius: '6px',
+                                                        border: `1px solid ${theme.border}`,
+                                                        backgroundColor: theme.card,
+                                                        color: safePage >= totalPages ? theme.textMuted : theme.text,
+                                                        fontSize: '12.5px',
+                                                        fontWeight: '600',
+                                                        cursor: safePage >= totalPages ? 'not-allowed' : 'pointer',
+                                                        opacity: safePage >= totalPages ? 0.45 : 1,
+                                                        transition: 'all 0.15s'
+                                                    }}
+                                                >
+                                                    <span>Next</span>
+                                                    <ChevronRight size={14} />
+                                                </button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                    </div>
                 </div>
             )}
 

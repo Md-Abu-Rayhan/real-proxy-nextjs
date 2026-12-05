@@ -40,7 +40,7 @@ const PaymentFailedPage = () => {
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                     <button
-                        onClick={() => router.push('/checkout')}
+                        onClick={() => router.push('/dashboard/wallet')}
                         style={{
                             padding: '18px',
                             borderRadius: '16px',

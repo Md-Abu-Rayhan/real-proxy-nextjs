@@ -27,13 +27,41 @@ import {
     Crown,
     Sun,
     Moon,
-    Video
+    Video,
+    Wallet,
+    Handshake
 } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import { triggerContactModal } from '@/components/ui/ContactModal';
+import { PickBandwidthModal } from '@/components/ui/PickBandwidthModal';
+import { WalletProvider, useWallet } from '@/context/WalletContext';
 
-const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
-    const [expandedGroups, setExpandedGroups] = useState<string[]>(['SOCKSS PROXIES', 'TRAFFIC PLANS', 'REFERRAL', 'TOOL', 'Promotion Plan']);
+const HeaderWalletBadge = () => {
+    const { balanceUsd, balanceBdt, isLoading } = useWallet();
+    return (
+        <div className="header-wallet-badge-container">
+            <Link
+                href="/dashboard/wallet"
+                className="header-wallet-balance-link"
+            >
+                <Wallet size={14} className="header-wallet-icon" />
+                <span className="header-balance-usd">${balanceUsd.toFixed(2)}</span>
+                <span className="header-balance-bdt">
+                    (৳{balanceBdt.toFixed(0)})
+                </span>
+            </Link>
+            <Link
+                href="/dashboard/wallet"
+                className="header-topup-btn"
+            >
+                + Top Up
+            </Link>
+        </div>
+    );
+};
+
+const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => {
+    const [expandedGroups, setExpandedGroups] = useState<string[]>(['SOCKSS PROXIES', 'TRAFFIC PLANS', 'FINANCE & BILLING', 'ACCOUNT & SETTINGS', 'REFERRAL', 'TOOL', 'Promotion Plan']);
     const router = useRouter();
     const pathname = usePathname();
     const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -82,11 +110,16 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     }, []);
 
     React.useEffect(() => {
+        const token = localStorage.getItem('auth_token');
+        if (!token) {
+            router.push('/login');
+            return;
+        }
         const email = localStorage.getItem('user_email');
         if (email) {
             setUserEmail(email);
         }
-    }, []);
+    }, [router]);
 
     const handleLogout = () => {
         localStorage.removeItem('auth_token');
@@ -101,6 +134,8 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
         active?: boolean;
         badge?: string;
         badgeColor?: string;
+        external?: boolean;
+        subtitle?: string;
     }
 
     interface SidebarGroup {
@@ -111,7 +146,8 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
     type SidebarItem = ({ group: string; items: SidebarLink[] } & { name?: undefined }) | (SidebarLink & { group?: undefined });
 
     const sidebarItems: SidebarItem[] = [
-        { name: 'Products & Pricing', icon: <LayoutDashboard size={18} />, path: '/residential-proxies' },
+        { name: 'Dashboard', icon: <LayoutDashboard size={18} />, path: '/dashboard' },
+        { name: 'Products & Pricing', icon: <Globe size={18} />, path: '/residential-proxies' },
         {
             group: 'TRAFFIC PLANS',
             items: [
@@ -120,13 +156,30 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
             ]
         },
         {
-            group: 'REFERRAL',
+            group: 'FINANCE & BILLING',
             items: [
-                { name: 'Affiliate Program', icon: <Users size={18} />, path: '/dashboard/affiliate' }
+                { name: 'My Wallet', icon: <Wallet size={18} style={{ color: '#0086ff' }} />, path: '/dashboard/wallet' },
+                { name: 'Affiliate Program', icon: <Users size={18} />, path: '/dashboard/affiliate' },
+                { name: 'Reseller Program', icon: <Handshake size={18} style={{ color: '#0086ff' }} />, path: '/dashboard/reseller' }
+            ]
+        },
+        {
+            group: 'ACCOUNT & SETTINGS',
+            items: [
+                { name: 'My Profile', icon: <User size={18} style={{ color: '#0086ff' }} />, path: '/dashboard/profile' }
             ]
         },
         { name: 'Tutorial', icon: <Video size={18} />, path: '/dashboard/tutorials' },
+        { name: 'Support', icon: <HelpCircle size={18} style={{ color: '#0088cc' }} />, path: 'https://t.me/Real_proxy_Recharge', external: true, subtitle: '@Real_proxy_Recharge' },
     ];
+
+    const isPathActive = (targetPath: string) => {
+        if (!pathname) return false;
+        if (targetPath === '/dashboard') {
+            return pathname === '/dashboard' || pathname === '/dashboard/';
+        }
+        return pathname === targetPath || pathname === targetPath + '/' || pathname.startsWith(targetPath + '/');
+    };
 
     return (
         <div className="dashboard-wrapper">
@@ -168,7 +221,7 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                                         {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                                     </div>
                                     {isExpanded && (item as any).items.map((subItem: any, sIdx: number) => {
-                                        const isActive = pathname === subItem.path || pathname?.startsWith(subItem.path + '/');
+                                        const isActive = isPathActive(subItem.path);
                                         return (
                                             <Link
                                                 key={sIdx}
@@ -188,8 +241,27 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                                     })}
                                 </div>
                             );
+                        } else if ((item as any).external) {
+                            return (
+                                <a
+                                    key={idx}
+                                    href={item.path}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="nav-item"
+                                    onClick={() => { if (windowWidth < 1024) setIsSidebarOpen(false); }}
+                                >
+                                    <span className="nav-icon">{item.icon}</span>
+                                    <span className="nav-text" style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                                        <span>{item.name}</span>
+                                        {(item as any).subtitle && (
+                                            <span style={{ fontSize: '10px', opacity: 0.75 }}>{(item as any).subtitle}</span>
+                                        )}
+                                    </span>
+                                </a>
+                            );
                         } else {
-                            const isActive = pathname === item.path || pathname?.startsWith(item.path + '/');
+                            const isActive = isPathActive(item.path);
                             return (
                                 <Link
                                     key={idx}
@@ -231,45 +303,41 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                     </div>
 
                     <div className="header-right">
+                        <HeaderWalletBadge />
                         <div className="header-actions">
                             <HelpCircle size={20} className="header-icon" onClick={triggerContactModal} style={{ cursor: 'pointer' }} />
                             <Bell size={20} className="header-icon" />
                         </div>
 
-                        {pathname?.includes('/dashboard/premium-residential-proxies') || pathname?.includes('/dashboard/residential-proxies') || pathname?.includes('/dashboard/affiliate') || pathname?.includes('/dashboard/tutorials') ? (
-                            <button
-                                onClick={toggleDarkMode}
-                                className="theme-toggle-btn"
-                                aria-label="Toggle Dark Mode"
-                                style={{
-                                    background: 'none',
-                                    border: 'none',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    color: isDarkMode ? '#F8FAFC' : '#4E5969',
-                                    padding: '8px',
-                                    borderRadius: '50%',
-                                    transition: 'background-color 0.2s',
-                                }}
-                            >
-                                {isDarkMode ? <Sun size={20} color="#FFA800" /> : <Moon size={20} />}
-                            </button>
-                        ) : (
-                            <div className="language-selector">
-                                <Globe size={16} />
-                                <span className="lang-text">EN-English</span>
-                                <ChevronDown size={14} />
-                            </div>
-                        )}
+                        <button
+                            onClick={toggleDarkMode}
+                            className="theme-toggle-btn"
+                            aria-label="Toggle Dark Mode"
+                            title="Toggle Dark Mode"
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                color: isDarkMode ? '#F8FAFC' : '#4E5969',
+                                padding: '8px',
+                                borderRadius: '50%',
+                                transition: 'background-color 0.2s',
+                            }}
+                        >
+                            {isDarkMode ? <Sun size={20} color="#FFA800" /> : <Moon size={20} />}
+                        </button>
 
                         <div className="user-profile">
-                            <div className="user-info">
-                                <CircleUser size={28} color="#0086ff" strokeWidth={1.5} />
-                                <span className="user-name">{userEmail || 'User'}</span>
-                                <ChevronDown size={14} color="#86909C" />
-                            </div>
+                            <Link href="/dashboard/profile" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center' }}>
+                                <div className="user-info" style={{ cursor: 'pointer' }} title="View Profile">
+                                    <CircleUser size={28} color="#0086ff" strokeWidth={1.5} />
+                                    <span className="user-name">{userEmail || 'User'}</span>
+                                    <ChevronDown size={14} color="#86909C" />
+                                </div>
+                            </Link>
                             <button
                                 onClick={handleLogout}
                                 className="logout-btn"
@@ -285,6 +353,9 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                 <main className="dashboard-main custom-scrollbar">
                     {children}
                 </main>
+
+                {/* Global Pick Bandwidth Interactive Purchase Modal */}
+                <PickBandwidthModal />
             </div>
 
             <style jsx global>{`
@@ -509,6 +580,66 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                     gap: 24px;
                 }
 
+                .header-wallet-badge-container {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    flex-shrink: 0;
+                }
+
+                .header-wallet-balance-link {
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                    padding: 5px 10px;
+                    border-radius: 8px;
+                    background: rgba(0, 134, 255, 0.12);
+                    border: 1px solid rgba(0, 134, 255, 0.3);
+                    color: #0086ff;
+                    text-decoration: none;
+                    font-weight: 700;
+                    font-size: 12px;
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                    transition: all 0.2s;
+                }
+
+                .header-wallet-balance-link:hover {
+                    background: rgba(0, 134, 255, 0.18);
+                    border-color: #0086ff;
+                }
+
+                .header-balance-bdt {
+                    font-size: 11px;
+                    opacity: 0.8;
+                    font-weight: 500;
+                }
+
+                .header-topup-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 5px 10px;
+                    height: 28px;
+                    border-radius: 8px;
+                    background: linear-gradient(135deg, #0086ff 0%, #0066cc 100%);
+                    color: #fff;
+                    text-decoration: none;
+                    font-weight: 700;
+                    font-size: 11px;
+                    box-shadow: 0 2px 6px rgba(0, 134, 255, 0.3);
+                    white-space: nowrap;
+                    flex-shrink: 0;
+                    line-height: 1;
+                    box-sizing: border-box;
+                    transition: all 0.2s;
+                }
+
+                .header-topup-btn:hover {
+                    transform: translateY(-1px);
+                    box-shadow: 0 3px 8px rgba(0, 134, 255, 0.4);
+                }
+
                 .header-actions {
                     display: flex;
                     gap: 20px;
@@ -655,6 +786,28 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 @media (max-width: 640px) {
+                    .dashboard-header {
+                        padding: 0 10px;
+                    }
+                    .header-right {
+                        gap: 6px;
+                    }
+                    .header-wallet-badge-container {
+                        gap: 4px;
+                    }
+                    .header-wallet-balance-link {
+                        padding: 4px 6px;
+                        font-size: 11px;
+                        gap: 4px;
+                    }
+                    .header-balance-bdt {
+                        display: none;
+                    }
+                    .header-topup-btn {
+                        padding: 4px 8px;
+                        height: 26px;
+                        font-size: 10px;
+                    }
                     .language-selector {
                         display: none;
                     }
@@ -665,56 +818,86 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                     }
                 }
 
-                /* Dark Mode Styling Overrides */
+                /* Modern Dark Mode Styling Overrides */
+                body.dark-mode {
+                    background-color: #080C14;
+                    color: #F8FAFC;
+                }
+
                 body.dark-mode .dashboard-wrapper {
-                    background-color: #0F172A;
+                    background-color: #080C14;
                     color: #F8FAFC;
                 }
 
                 body.dark-mode .dashboard-sidebar {
-                    background-color: #1E293B;
-                    border-right-color: #334155;
+                    background-color: #0B101D;
+                    border-right-color: rgba(255, 255, 255, 0.07);
                 }
 
                 body.dark-mode .nav-group-header {
-                    color: #94A3B8;
+                    color: #64748B;
+                    font-size: 11px;
+                    letter-spacing: 0.05em;
                 }
 
                 body.dark-mode .nav-item {
                     color: #94A3B8;
+                    border-radius: 8px;
+                    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
                 }
 
                 body.dark-mode .nav-item:hover {
-                    background-color: #334155;
-                    color: #3B82F6;
+                    background-color: rgba(255, 255, 255, 0.04);
+                    color: #F8FAFC;
                 }
 
                 body.dark-mode .nav-item.active {
-                    color: #3B82F6;
-                    background-color: #1E3A8A;
+                    color: #38BDF8;
+                    background: linear-gradient(90deg, rgba(0, 134, 255, 0.16) 0%, rgba(0, 134, 255, 0.04) 100%);
+                    border-left: 3px solid #0086FF;
+                    font-weight: 600;
+                    box-shadow: 0 2px 10px rgba(0, 134, 255, 0.12);
                 }
 
                 body.dark-mode .nav-icon {
-                    color: #94A3B8;
+                    color: #64748B;
+                }
+
+                body.dark-mode .nav-item:hover .nav-icon {
+                    color: #CBD5E1;
                 }
 
                 body.dark-mode .nav-item.active .nav-icon {
-                    color: #3B82F6;
+                    color: #38BDF8;
                 }
 
                 body.dark-mode .dashboard-header {
-                    background-color: #1E293B;
-                    border-bottom-color: #334155;
+                    background-color: rgba(11, 16, 29, 0.85);
+                    backdrop-filter: blur(16px);
+                    -webkit-backdrop-filter: blur(16px);
+                    border-bottom-color: rgba(255, 255, 255, 0.07);
                 }
 
                 body.dark-mode .sidebar-toggle {
-                    background-color: #1E293B;
-                    border-color: #334155;
+                    background-color: rgba(255, 255, 255, 0.04);
+                    border-color: rgba(255, 255, 255, 0.1);
                     color: #F8FAFC;
                 }
 
                 body.dark-mode .sidebar-toggle:hover {
-                    background-color: #334155;
+                    background-color: rgba(255, 255, 255, 0.08);
+                    border-color: rgba(255, 255, 255, 0.15);
+                }
+
+                body.dark-mode .header-wallet-balance-link {
+                    background: rgba(0, 134, 255, 0.12);
+                    border-color: rgba(0, 134, 255, 0.3);
+                    color: #38BDF8;
+                }
+
+                body.dark-mode .header-wallet-balance-link:hover {
+                    background: rgba(0, 134, 255, 0.2);
+                    border-color: #0086ff;
                 }
 
                 body.dark-mode .user-name {
@@ -722,14 +905,39 @@ const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
                 }
 
                 body.dark-mode .user-profile {
-                    border-left-color: #334155;
+                    border-left-color: rgba(255, 255, 255, 0.08);
                 }
 
                 body.dark-mode .header-icon {
                     color: #94A3B8;
+                    transition: color 0.2s;
+                }
+
+                body.dark-mode .header-icon:hover {
+                    color: #F8FAFC;
+                }
+
+                body.dark-mode .logout-btn {
+                    border-color: rgba(239, 68, 68, 0.35);
+                    background-color: rgba(239, 68, 68, 0.08);
+                    color: #F87171;
+                    transition: all 0.2s;
+                }
+
+                body.dark-mode .logout-btn:hover {
+                    background-color: rgba(239, 68, 68, 0.18);
+                    border-color: #EF4444;
                 }
             `}</style>
         </div>
+    );
+};
+
+const DashboardLayout = ({ children }: { children: React.ReactNode }) => {
+    return (
+        <WalletProvider>
+            <DashboardLayoutContent>{children}</DashboardLayoutContent>
+        </WalletProvider>
     );
 };
 
