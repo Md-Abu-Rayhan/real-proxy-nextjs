@@ -114,7 +114,7 @@ const ResidentialProxiesPage = () => {
     const [isDarkMode, setIsDarkMode] = useState(false);
 
     // Statistics Tab State (Standard Residential Evomi + Ledger + History)
-    const [statsPreset, setStatsPreset] = useState<'last_24h' | '7d' | '30d' | '90d' | 'all'>('all');
+    const [statsPreset, setStatsPreset] = useState<'last_hour' | 'last_24h' | '7d' | '30d' | '90d' | 'all'>('30d');
     const [resLedgerStats, setResLedgerStats] = useState<{
         totalPurchasedMb: number;
         totalUsedMb: number;
@@ -143,22 +143,35 @@ const ResidentialProxiesPage = () => {
             let dateFrom: string | undefined = undefined;
             let dateTo: string | undefined = undefined;
             let granularity = 'day';
+            let duration = '30d';
 
-            if (preset === 'last_24h') {
+            if (preset === 'last_hour') {
+                dateFrom = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+                dateTo = now.toISOString();
+                granularity = 'minute';
+                duration = '1h';
+            } else if (preset === 'last_24h') {
                 dateFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
                 dateTo = now.toISOString();
                 granularity = 'hour';
+                duration = '24h';
             } else if (preset === '7d') {
                 dateFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
                 dateTo = now.toISOString();
                 granularity = 'day';
+                duration = '7d';
             } else if (preset === '30d') {
                 dateFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
                 dateTo = now.toISOString();
                 granularity = 'day';
+                duration = '30d';
             } else if (preset === '90d') {
                 dateFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
                 dateTo = now.toISOString();
+                granularity = 'day';
+                duration = '90d';
+            } else {
+                duration = '90d';
                 granularity = 'day';
             }
 
@@ -166,6 +179,7 @@ const ResidentialProxiesPage = () => {
                 params: {
                     username: user,
                     granularity,
+                    duration,
                     ...(dateFrom ? { dateFrom } : {}),
                     ...(dateTo ? { dateTo } : {})
                 },
@@ -1211,6 +1225,7 @@ const ResidentialProxiesPage = () => {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                                 {[
+                                    { id: 'last_hour', label: 'Last hour' },
                                     { id: 'last_24h', label: 'Last 24 h' },
                                     { id: '7d', label: '7 days' },
                                     { id: '30d', label: '30 days' },
