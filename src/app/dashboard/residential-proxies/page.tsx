@@ -113,21 +113,25 @@ const ResidentialProxiesPage = () => {
     const [isMounted, setIsMounted] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
 
-    // Statistics Tab State (Standard Residential Evomi + Ledger)
+    // Statistics Tab State (Standard Residential Evomi + Ledger + History)
+    const [statsPreset, setStatsPreset] = useState<'last_24h' | '7d' | '30d' | '90d' | 'all'>('all');
     const [resLedgerStats, setResLedgerStats] = useState<{
         totalPurchasedMb: number;
         totalUsedMb: number;
         remainingBalanceMb: number;
+        periodPurchasedMb?: number;
+        periodUsedMb?: number;
         lastSyncedAt?: string;
         providerStatus?: string;
     } | null>(null);
     const [resPurchaseHistory, setResPurchaseHistory] = useState<any[]>([]);
+    const [resUsagePeriods, setResUsagePeriods] = useState<Array<{ period: string; usedMb: number; samples: number }>>([]);
     const [isStatsLoading, setIsStatsLoading] = useState(false);
     const [tableSearch, setTableSearch] = useState('');
     const [statsPage, setStatsPage] = useState<number>(1);
     const [statsPageSize, setStatsPageSize] = useState<number>(10);
 
-    const fetchStatistics = async () => {
+    const fetchStatistics = async (preset = statsPreset) => {
         const user = proxyInfo?.proxyAccount;
         if (!user) return;
         setIsStatsLoading(true);
@@ -135,38 +139,57 @@ const ResidentialProxiesPage = () => {
             const token = localStorage.getItem('auth_token');
             const authHeaders = token ? { Authorization: `Bearer ${token}` } : {};
 
-            const [subRes, txRes] = await Promise.all([
-                axios.get(`${API_URL}/api/Proxy/sub_user?username=${encodeURIComponent(user)}&refresh=true`, {
-                    headers: authHeaders
-                }),
-                axios.get(`${API_URL}/api/Wallet/transactions?page=1&pageSize=100`, {
-                    headers: authHeaders
-                }).catch(() => null)
-            ]);
+            const now = new Date();
+            let dateFrom: string | undefined = undefined;
+            let dateTo: string | undefined = undefined;
+            let granularity = 'day';
 
-            const ledger = subRes.data?.ledger;
-            const liveBal = subRes.data?.data?.products?.residential?.balance;
-            if (ledger) {
-                setResLedgerStats({
-                    totalPurchasedMb: Number(ledger.totalPurchasedMb ?? 0),
-                    totalUsedMb: Number(ledger.totalUsedMb ?? 0),
-                    remainingBalanceMb: Number(ledger.remainingBalanceMb ?? liveBal ?? 0),
-                    lastSyncedAt: ledger.lastSyncedAt,
-                    providerStatus: ledger.providerStatus
-                });
-                setIsCachedBalance(Boolean(ledger.isCached));
-            }
-            if (liveBal !== undefined && liveBal !== null) {
-                setResidentialBalance(Number(liveBal));
+            if (preset === 'last_24h') {
+                dateFrom = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+                dateTo = now.toISOString();
+                granularity = 'hour';
+            } else if (preset === '7d') {
+                dateFrom = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+                dateTo = now.toISOString();
+                granularity = 'day';
+            } else if (preset === '30d') {
+                dateFrom = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+                dateTo = now.toISOString();
+                granularity = 'day';
+            } else if (preset === '90d') {
+                dateFrom = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+                dateTo = now.toISOString();
+                granularity = 'day';
             }
 
-            const items = txRes?.data?.items || [];
-            const residentialOnly = items.filter((t: any) => {
-                const type = String(t.transactionType || '').toUpperCase();
-                const desc = String(t.description || '').toLowerCase();
-                return (type === 'PURCHASE' || type === 'RESELLER_RECEIVE') && !desc.includes('premium');
+            const res = await axios.get(`${API_URL}/api/Proxy/statistics`, {
+                params: {
+                    username: user,
+                    granularity,
+                    ...(dateFrom ? { dateFrom } : {}),
+                    ...(dateTo ? { dateTo } : {})
+                },
+                headers: authHeaders
             });
-            setResPurchaseHistory(residentialOnly);
+
+            const data = res.data;
+            if (data) {
+                setResLedgerStats({
+                    totalPurchasedMb: Number(data.totalPurchasedMb ?? 0),
+                    totalUsedMb: Number(data.totalUsedMb ?? 0),
+                    remainingBalanceMb: Number(data.remainingBalanceMb ?? 0),
+                    periodPurchasedMb: Number(data.periodPurchasedMb ?? 0),
+                    periodUsedMb: Number(data.periodUsedMb ?? 0),
+                    lastSyncedAt: data.lastSyncedAt,
+                    providerStatus: data.providerStatus
+                });
+                setIsCachedBalance(Boolean(data.isCached));
+                if (data.remainingBalanceMb !== undefined && data.remainingBalanceMb !== null) {
+                    setResidentialBalance(Number(data.remainingBalanceMb));
+                }
+                setResPurchaseHistory(Array.isArray(data.purchaseHistory) ? data.purchaseHistory : []);
+                setResUsagePeriods(Array.isArray(data.usagePeriods) ? data.usagePeriods : []);
+            }
         } catch (err) {
             console.error("Error fetching residential statistics:", err);
             toast.error('Failed to load residential statistics.');
@@ -177,9 +200,9 @@ const ResidentialProxiesPage = () => {
 
     useEffect(() => {
         if (activeTab === 'Statistics' && proxyInfo?.proxyAccount) {
-            fetchStatistics();
+            fetchStatistics(statsPreset);
         }
-    }, [activeTab, proxyInfo?.proxyAccount]);
+    }, [activeTab, proxyInfo?.proxyAccount, statsPreset]);
 
     const formatMb = (mb: number): string => {
         if (!mb || mb <= 0) return '0 MB';
@@ -192,18 +215,24 @@ const ResidentialProxiesPage = () => {
             return;
         }
 
-        const headers = ["Date", "Type", "Description", "Amount (USD)", "Status"];
+        const headers = ["Date", "Type", "Payment Method", "Bandwidth Added", "Amount (BDT)", "Status"];
         const rows = resPurchaseHistory.length > 0
-            ? resPurchaseHistory.map((d: any) => [
-                d.createdAt ? new Date(d.createdAt).toISOString() : '',
-                d.transactionType || '',
-                `"${String(d.description || '').replace(/"/g, '""')}"`,
-                Number(d.amountUsd || 0).toFixed(2),
-                d.status || ''
-            ])
+            ? resPurchaseHistory.map((d: any) => {
+                const method = String(d.paymentMethod || 'Wallet');
+                const typeLabel = method.toLowerCase().includes('reseller') ? 'Reseller Transfer' : 'Bandwidth Purchase';
+                return [
+                    d.createdAt ? new Date(d.createdAt).toISOString() : '',
+                    typeLabel,
+                    `"${method.replace(/"/g, '""')}"`,
+                    formatMb(Number(d.bandwidthMb || 0)),
+                    Number(d.amountBdt || 0).toFixed(2),
+                    'COMPLETED'
+                ];
+            })
             : [[
                 resLedgerStats?.lastSyncedAt || new Date().toISOString(),
                 'SUMMARY',
+                'System Ledger',
                 `Purchased: ${formatMb(resLedgerStats?.totalPurchasedMb || 0)} | Used: ${formatMb(resLedgerStats?.totalUsedMb || 0)} | Remaining: ${formatMb(resLedgerStats?.remainingBalanceMb || 0)}`,
                 '0.00',
                 resLedgerStats?.providerStatus || 'OK'
@@ -1178,12 +1207,36 @@ const ResidentialProxiesPage = () => {
                         padding: '16px 24px',
                         boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
                     }}>
-                        {/* Residential Sub-User Sync Info */}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            <div style={{ fontSize: '15px', fontWeight: '700', color: theme.text }}>
-                                Standard Residential Bandwidth Ledger
+                        {/* Time Preset Pills & Sync Info */}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                                {[
+                                    { id: 'last_24h', label: 'Last 24 h' },
+                                    { id: '7d', label: '7 days' },
+                                    { id: '30d', label: '30 days' },
+                                    { id: '90d', label: '90 days' },
+                                    { id: 'all', label: 'All time' },
+                                ].map(pill => (
+                                    <button
+                                        key={pill.id}
+                                        onClick={() => { setStatsPreset(pill.id as any); setStatsPage(1); }}
+                                        style={{
+                                            padding: '8px 16px',
+                                            borderRadius: '8px',
+                                            fontSize: '13px',
+                                            fontWeight: '600',
+                                            border: statsPreset === pill.id ? '1px solid #3B82F6' : `1px solid ${theme.border}`,
+                                            backgroundColor: statsPreset === pill.id ? (isDarkMode ? '#1E3A8A' : '#EFF6FF') : theme.card,
+                                            color: statsPreset === pill.id ? '#3B82F6' : theme.text,
+                                            cursor: 'pointer',
+                                            transition: 'all 0.2s'
+                                        }}
+                                    >
+                                        {pill.label}
+                                    </button>
+                                ))}
                             </div>
-                            <div style={{ fontSize: '12.5px', color: theme.textMuted }}>
+                            <div style={{ fontSize: '12px', color: theme.textMuted }}>
                                 Account: <strong>{proxyInfo?.proxyAccount || '—'}</strong>
                                 {resLedgerStats?.lastSyncedAt && (
                                     <> • Last Synced: {new Date(resLedgerStats.lastSyncedAt).toLocaleString()}</>
@@ -1212,7 +1265,7 @@ const ResidentialProxiesPage = () => {
                                 <Download size={14} /> Export CSV
                             </button>
                             <button
-                                onClick={() => fetchStatistics()}
+                                onClick={() => fetchStatistics(statsPreset)}
                                 disabled={isStatsLoading}
                                 style={{
                                     display: 'flex',
@@ -1233,7 +1286,7 @@ const ResidentialProxiesPage = () => {
                         </div>
                     </div>
 
-                    {/* Summary Metric Cards (Standard Residential Evomi Ledger) */}
+                    {/* Summary Metric Cards */}
                     {(() => {
                         const totalPurchasedMb = resLedgerStats?.totalPurchasedMb ?? 0;
                         const totalUsedMb = resLedgerStats?.totalUsedMb ?? 0;
@@ -1264,18 +1317,52 @@ const ResidentialProxiesPage = () => {
                         );
                     })()}
 
+                    {/* Bandwidth Usage Over Time (Hourly/Daily Snapshots) */}
+                    {resUsagePeriods.length > 0 && (
+                        <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
+                                <div>
+                                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: theme.text }}>Usage Over Time</h3>
+                                    <p style={{ fontSize: '12.5px', color: theme.textMuted, marginTop: '2px' }}>
+                                        Bandwidth consumed in selected period: <strong>{formatMb(resLedgerStats?.periodUsedMb ?? 0)}</strong>
+                                    </p>
+                                </div>
+                            </div>
+                            <div style={{ overflowX: 'auto' }}>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+                                    <thead>
+                                        <tr style={{ borderBottom: `1px solid ${theme.border}`, color: theme.textMuted, fontWeight: '600' }}>
+                                            <th style={{ padding: '10px 16px' }}>Period</th>
+                                            <th style={{ padding: '10px 16px', textAlign: 'right' }}>Bandwidth Used</th>
+                                            <th style={{ padding: '10px 16px', textAlign: 'right' }}>Sync Samples</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {resUsagePeriods.slice(0, 14).map((p, i) => (
+                                            <tr key={p.period || i} style={{ borderBottom: `1px solid ${theme.border}` }}>
+                                                <td style={{ padding: '10px 16px', color: theme.text, fontWeight: '500' }}>{p.period}</td>
+                                                <td style={{ padding: '10px 16px', textAlign: 'right', color: '#F59E0B', fontWeight: '600' }}>{formatMb(Number(p.usedMb || 0))}</td>
+                                                <td style={{ padding: '10px 16px', textAlign: 'right', color: theme.textMuted }}>{p.samples}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Allocation & Purchase History Table */}
                     <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
                             <div>
                                 <h3 style={{ fontSize: '18px', fontWeight: '700', color: theme.text }}>Residential Bandwidth History</h3>
-                                <p style={{ fontSize: '13px', color: theme.textMuted, marginTop: '2px' }}>Standard Residential bandwidth purchases and allocations</p>
+                                <p style={{ fontSize: '13px', color: theme.textMuted, marginTop: '2px' }}>Standard Residential bandwidth purchases and reseller allocations</p>
                             </div>
                             <div style={{ position: 'relative', minWidth: '240px' }}>
                                 <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: theme.textMuted }} />
                                 <input
                                     type="text"
-                                    placeholder="Search description or method..."
+                                    placeholder="Search method or amount..."
                                     value={tableSearch}
                                     onChange={(e) => {
                                         setTableSearch(e.target.value);
@@ -1304,17 +1391,18 @@ const ResidentialProxiesPage = () => {
                             const filteredDocs = resPurchaseHistory.filter((d: any) => {
                                 if (!tableSearch) return true;
                                 const query = tableSearch.toLowerCase();
-                                return (d.description && d.description.toLowerCase().includes(query)) ||
-                                       (d.paymentMethod && d.paymentMethod.toLowerCase().includes(query)) ||
-                                       (d.transactionType && d.transactionType.toLowerCase().includes(query));
+                                const bwLabel = formatMb(Number(d.bandwidthMb || 0)).toLowerCase();
+                                return (d.paymentMethod && String(d.paymentMethod).toLowerCase().includes(query)) ||
+                                       bwLabel.includes(query) ||
+                                       (d.createdAt && new Date(d.createdAt).toLocaleString().toLowerCase().includes(query));
                             });
 
                             if (!filteredDocs.length) {
                                 return (
                                     <div style={{ padding: '60px 20px', textAlign: 'center', color: theme.textMuted }}>
                                         <RefreshCw size={40} style={{ opacity: 0.15, marginBottom: '16px' }} />
-                                        <div style={{ fontSize: '16px', fontWeight: '600', color: theme.text, marginBottom: '4px' }}>No Wallet Allocation Entries Found</div>
-                                        <div style={{ fontSize: '13px', color: theme.textMuted }}>Your total purchased and remaining Residential balance is synced live above.</div>
+                                        <div style={{ fontSize: '16px', fontWeight: '600', color: theme.text, marginBottom: '4px' }}>No Bandwidth Entries in Selected Period</div>
+                                        <div style={{ fontSize: '13px', color: theme.textMuted }}>Try switching to All time or refreshing to sync your latest Residential allocations.</div>
                                     </div>
                                 );
                             }
@@ -1334,29 +1422,37 @@ const ResidentialProxiesPage = () => {
                                                 <tr style={{ borderBottom: `1px solid ${theme.border}`, color: theme.textMuted, fontWeight: '600' }}>
                                                     <th style={{ padding: '12px 16px' }}>Date</th>
                                                     <th style={{ padding: '12px 16px' }}>Type</th>
-                                                    <th style={{ padding: '12px 16px' }}>Description</th>
+                                                    <th style={{ padding: '12px 16px' }}>Payment Method</th>
+                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Bandwidth Added</th>
                                                     <th style={{ padding: '12px 16px', textAlign: 'right' }}>Amount</th>
                                                     <th style={{ padding: '12px 16px', textAlign: 'right' }}>Status</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {paginatedDocs.map((row: any, idx: number) => (
-                                                    <tr key={row.id || idx} style={{ borderBottom: `1px solid ${theme.border}`, transition: 'background 0.15s' }}>
-                                                        <td style={{ padding: '14px 16px', color: theme.textMuted, whiteSpace: 'nowrap' }}>
-                                                            {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
-                                                        </td>
-                                                        <td style={{ padding: '14px 16px', color: theme.text, fontWeight: '600' }}>
-                                                            {row.transactionType === 'RESELLER_RECEIVE' ? 'Reseller Transfer' : 'Bandwidth Purchase'}
-                                                        </td>
-                                                        <td style={{ padding: '14px 16px', color: theme.text }}>{row.description || '—'}</td>
-                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.text, fontWeight: '600' }}>
-                                                            ${Math.abs(Number(row.amountUsd || 0)).toFixed(2)}
-                                                        </td>
-                                                        <td style={{ padding: '14px 16px', textAlign: 'right', color: '#10B981', fontWeight: '600' }}>
-                                                            {row.status || 'COMPLETED'}
-                                                        </td>
-                                                    </tr>
-                                                ))}
+                                                {paginatedDocs.map((row: any, idx: number) => {
+                                                    const method = String(row.paymentMethod || 'Wallet');
+                                                    const isReseller = method.toLowerCase().includes('reseller');
+                                                    return (
+                                                        <tr key={row.id || idx} style={{ borderBottom: `1px solid ${theme.border}`, transition: 'background 0.15s' }}>
+                                                            <td style={{ padding: '14px 16px', color: theme.textMuted, whiteSpace: 'nowrap' }}>
+                                                                {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: theme.text, fontWeight: '600' }}>
+                                                                {isReseller ? 'Reseller Transfer' : 'Bandwidth Purchase'}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', color: theme.text }}>{method}</td>
+                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: '#3B82F6', fontWeight: '700' }}>
+                                                                +{formatMb(Number(row.bandwidthMb || 0))}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.text, fontWeight: '600' }}>
+                                                                ৳{Number(row.amountBdt || 0).toFixed(2)}
+                                                            </td>
+                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: '#10B981', fontWeight: '600' }}>
+                                                                COMPLETED
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
                                             </tbody>
                                         </table>
                                     </div>
