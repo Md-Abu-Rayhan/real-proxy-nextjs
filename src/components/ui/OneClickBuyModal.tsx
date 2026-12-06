@@ -47,6 +47,11 @@ export const OneClickBuyModal: React.FC<OneClickBuyModalProps> = ({
         }
     }, [isOpen, initialProxyType, initialBandwidthGb]);
 
+    // Clear applied promo when switching proxy type or bandwidth
+    useEffect(() => {
+        setAppliedDiscountPercent(null);
+    }, [proxyType, bandwidth]);
+
     const pricePerGb = proxyType === 'Premium Residential' ? 1.20 : 1.00;
     const baseTotalUsd = Number((bandwidth * pricePerGb).toFixed(2));
     const discountAmountUsd = appliedDiscountPercent ? Number(((baseTotalUsd * appliedDiscountPercent) / 100).toFixed(2)) : 0;
@@ -223,7 +228,7 @@ export const OneClickBuyModal: React.FC<OneClickBuyModalProps> = ({
                                         type="text"
                                         placeholder="ENTER PROMO CODE"
                                         value={promoCode}
-                                        onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                        onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setAppliedDiscountPercent(null); }}
                                         className="promo-input"
                                     />
                                     {appliedDiscountPercent && (

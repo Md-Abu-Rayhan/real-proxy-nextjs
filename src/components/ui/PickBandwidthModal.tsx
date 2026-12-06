@@ -59,6 +59,11 @@ export const PickBandwidthModal: React.FC = () => {
         return () => window.removeEventListener('open-pick-bandwidth-modal', handleOpen);
     }, []);
 
+    // Clear applied promo whenever proxy type or bandwidth changes so discounts cannot leak across plans
+    useEffect(() => {
+        setAppliedDiscount(null);
+    }, [modalProxyType, selectedBandwidth]);
+
     // Price Calculations
     const rate = exchangeRateBdt > 0 ? exchangeRateBdt : 135;
     const pricePerGb = modalProxyType === 'Premium Residential' ? 1.20 : 1.00;
@@ -297,7 +302,7 @@ export const PickBandwidthModal: React.FC = () => {
                                 type="text"
                                 placeholder="PROMO CODE"
                                 value={promoCode}
-                                onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                                onChange={(e) => { setPromoCode(e.target.value.toUpperCase()); setAppliedDiscount(null); }}
                                 className="promo-field"
                             />
                             <button

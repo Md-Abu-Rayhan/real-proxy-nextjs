@@ -5,8 +5,6 @@ import { API_URL } from '@/lib/config';
 import {
     Info,
     ChevronDown,
-    ChevronRight,
-    ChevronLeft,
     Globe,
     Copy,
     RefreshCw,
@@ -113,7 +111,7 @@ const ResidentialProxiesPage = () => {
     const [isMounted, setIsMounted] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
 
-    // Statistics Tab State (Standard Residential Evomi + Ledger + History)
+    // Statistics Tab State (Standard Residential Evomi + Ledger)
     const [statsPreset, setStatsPreset] = useState<'last_hour' | 'last_24h' | '7d' | '30d' | '90d' | 'all'>('30d');
     const [resLedgerStats, setResLedgerStats] = useState<{
         totalPurchasedMb: number;
@@ -124,12 +122,8 @@ const ResidentialProxiesPage = () => {
         lastSyncedAt?: string;
         providerStatus?: string;
     } | null>(null);
-    const [resPurchaseHistory, setResPurchaseHistory] = useState<any[]>([]);
     const [resUsagePeriods, setResUsagePeriods] = useState<Array<{ period: string; usedMb: number; samples: number }>>([]);
     const [isStatsLoading, setIsStatsLoading] = useState(false);
-    const [tableSearch, setTableSearch] = useState('');
-    const [statsPage, setStatsPage] = useState<number>(1);
-    const [statsPageSize, setStatsPageSize] = useState<number>(10);
 
     const fetchStatistics = async (preset = statsPreset) => {
         const user = proxyInfo?.proxyAccount;
@@ -201,7 +195,6 @@ const ResidentialProxiesPage = () => {
                 if (data.remainingBalanceMb !== undefined && data.remainingBalanceMb !== null) {
                     setResidentialBalance(Number(data.remainingBalanceMb));
                 }
-                setResPurchaseHistory(Array.isArray(data.purchaseHistory) ? data.purchaseHistory : []);
                 setResUsagePeriods(Array.isArray(data.usagePeriods) ? data.usagePeriods : []);
             }
         } catch (err) {
@@ -224,31 +217,23 @@ const ResidentialProxiesPage = () => {
     };
 
     const handleExportCSV = () => {
-        if (!resLedgerStats && !resPurchaseHistory.length) {
+        if (!resLedgerStats && !resUsagePeriods.length) {
             toast.error("No data to export");
             return;
         }
 
-        const headers = ["Date", "Type", "Payment Method", "Bandwidth Added", "Amount (BDT)", "Status"];
-        const rows = resPurchaseHistory.length > 0
-            ? resPurchaseHistory.map((d: any) => {
-                const method = String(d.paymentMethod || 'Wallet');
-                const typeLabel = method.toLowerCase().includes('reseller') ? 'Reseller Transfer' : 'Bandwidth Purchase';
-                return [
-                    d.createdAt ? new Date(d.createdAt).toISOString() : '',
-                    typeLabel,
-                    `"${method.replace(/"/g, '""')}"`,
-                    formatMb(Number(d.bandwidthMb || 0)),
-                    Number(d.amountBdt || 0).toFixed(2),
-                    'COMPLETED'
-                ];
-            })
+        const headers = ["Period", "Bandwidth Used", "Account", "Status"];
+        const rows = resUsagePeriods.length > 0
+            ? resUsagePeriods.map((p) => [
+                `"${String(p.period || '').replace(/"/g, '""')}"`,
+                formatMb(Number(p.usedMb || 0)),
+                proxyInfo?.proxyAccount || '',
+                resLedgerStats?.providerStatus || 'OK'
+            ])
             : [[
                 resLedgerStats?.lastSyncedAt || new Date().toISOString(),
-                'SUMMARY',
-                'System Ledger',
                 `Purchased: ${formatMb(resLedgerStats?.totalPurchasedMb || 0)} | Used: ${formatMb(resLedgerStats?.totalUsedMb || 0)} | Remaining: ${formatMb(resLedgerStats?.remainingBalanceMb || 0)}`,
-                '0.00',
+                proxyInfo?.proxyAccount || '',
                 resLedgerStats?.providerStatus || 'OK'
             ]];
 
@@ -1234,7 +1219,7 @@ const ResidentialProxiesPage = () => {
                                 ].map(pill => (
                                     <button
                                         key={pill.id}
-                                        onClick={() => { setStatsPreset(pill.id as any); setStatsPage(1); }}
+                                        onClick={() => setStatsPreset(pill.id as any)}
                                         style={{
                                             padding: '8px 16px',
                                             borderRadius: '8px',
@@ -1363,259 +1348,6 @@ const ResidentialProxiesPage = () => {
                             </div>
                         </div>
                     )}
-
-                    {/* Allocation & Purchase History Table */}
-                    <div style={{ backgroundColor: theme.card, border: `1px solid ${theme.border}`, borderRadius: '12px', padding: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
-                            <div>
-                                <h3 style={{ fontSize: '18px', fontWeight: '700', color: theme.text }}>Residential Bandwidth History</h3>
-                                <p style={{ fontSize: '13px', color: theme.textMuted, marginTop: '2px' }}>Standard Residential bandwidth purchases and reseller allocations</p>
-                            </div>
-                            <div style={{ position: 'relative', minWidth: '240px' }}>
-                                <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: theme.textMuted }} />
-                                <input
-                                    type="text"
-                                    placeholder="Search method or amount..."
-                                    value={tableSearch}
-                                    onChange={(e) => {
-                                        setTableSearch(e.target.value);
-                                        setStatsPage(1);
-                                    }}
-                                    style={{
-                                        width: '100%',
-                                        padding: '8px 12px 8px 36px',
-                                        borderRadius: '8px',
-                                        border: `1px solid ${theme.border}`,
-                                        backgroundColor: theme.input,
-                                        color: theme.text,
-                                        fontSize: '13px',
-                                        outline: 'none'
-                                    }}
-                                />
-                            </div>
-                        </div>
-
-                        {isStatsLoading ? (
-                            <div style={{ padding: '60px', textAlign: 'center', color: theme.textMuted }}>
-                                <Loader2 size={28} className="animate-spin" style={{ margin: '0 auto 12px' }} />
-                                <div>Syncing live Residential usage...</div>
-                            </div>
-                        ) : (() => {
-                            const filteredDocs = resPurchaseHistory.filter((d: any) => {
-                                if (!tableSearch) return true;
-                                const query = tableSearch.toLowerCase();
-                                const bwLabel = formatMb(Number(d.bandwidthMb || 0)).toLowerCase();
-                                return (d.paymentMethod && String(d.paymentMethod).toLowerCase().includes(query)) ||
-                                       bwLabel.includes(query) ||
-                                       (d.createdAt && new Date(d.createdAt).toLocaleString().toLowerCase().includes(query));
-                            });
-
-                            if (!filteredDocs.length) {
-                                return (
-                                    <div style={{ padding: '60px 20px', textAlign: 'center', color: theme.textMuted }}>
-                                        <RefreshCw size={40} style={{ opacity: 0.15, marginBottom: '16px' }} />
-                                        <div style={{ fontSize: '16px', fontWeight: '600', color: theme.text, marginBottom: '4px' }}>No Bandwidth Entries in Selected Period</div>
-                                        <div style={{ fontSize: '13px', color: theme.textMuted }}>Try switching to All time or refreshing to sync your latest Residential allocations.</div>
-                                    </div>
-                                );
-                            }
-
-                            const totalRows = filteredDocs.length;
-                            const totalPages = Math.max(1, Math.ceil(totalRows / statsPageSize));
-                            const safePage = Math.min(statsPage, totalPages);
-                            const startIndex = (safePage - 1) * statsPageSize;
-                            const endIndex = Math.min(startIndex + statsPageSize, totalRows);
-                            const paginatedDocs = filteredDocs.slice(startIndex, endIndex);
-
-                            return (
-                                <div>
-                                    <div style={{ overflowX: 'auto' }}>
-                                        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
-                                            <thead>
-                                                <tr style={{ borderBottom: `1px solid ${theme.border}`, color: theme.textMuted, fontWeight: '600' }}>
-                                                    <th style={{ padding: '12px 16px' }}>Date</th>
-                                                    <th style={{ padding: '12px 16px' }}>Type</th>
-                                                    <th style={{ padding: '12px 16px' }}>Payment Method</th>
-                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Bandwidth Added</th>
-                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Amount</th>
-                                                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Status</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {paginatedDocs.map((row: any, idx: number) => {
-                                                    const method = String(row.paymentMethod || 'Wallet');
-                                                    const isReseller = method.toLowerCase().includes('reseller');
-                                                    return (
-                                                        <tr key={row.id || idx} style={{ borderBottom: `1px solid ${theme.border}`, transition: 'background 0.15s' }}>
-                                                            <td style={{ padding: '14px 16px', color: theme.textMuted, whiteSpace: 'nowrap' }}>
-                                                                {row.createdAt ? new Date(row.createdAt).toLocaleString() : '—'}
-                                                            </td>
-                                                            <td style={{ padding: '14px 16px', color: theme.text, fontWeight: '600' }}>
-                                                                {isReseller ? 'Reseller Transfer' : 'Bandwidth Purchase'}
-                                                            </td>
-                                                            <td style={{ padding: '14px 16px', color: theme.text }}>{method}</td>
-                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: '#3B82F6', fontWeight: '700' }}>
-                                                                +{formatMb(Number(row.bandwidthMb || 0))}
-                                                            </td>
-                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: theme.text, fontWeight: '600' }}>
-                                                                ৳{Number(row.amountBdt || 0).toFixed(2)}
-                                                            </td>
-                                                            <td style={{ padding: '14px 16px', textAlign: 'right', color: '#10B981', fontWeight: '600' }}>
-                                                                COMPLETED
-                                                            </td>
-                                                        </tr>
-                                                    );
-                                                })}
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    {/* Pagination Controls */}
-                                    <div style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        flexWrap: 'wrap',
-                                        gap: '12px',
-                                        paddingTop: '16px',
-                                        borderTop: `1px solid ${theme.border}`,
-                                        marginTop: '12px'
-                                    }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                                            <span style={{ fontSize: '13px', color: theme.textMuted }}>
-                                                Showing <strong>{totalRows === 0 ? 0 : startIndex + 1}</strong> to <strong>{endIndex}</strong> of <strong>{totalRows}</strong> entries
-                                            </span>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <span style={{ fontSize: '12px', color: theme.textMuted }}>Rows per page:</span>
-                                                <select
-                                                    value={statsPageSize}
-                                                    onChange={(e) => {
-                                                        setStatsPageSize(Number(e.target.value));
-                                                        setStatsPage(1);
-                                                    }}
-                                                    style={{
-                                                        padding: '4px 8px',
-                                                        borderRadius: '6px',
-                                                        border: `1px solid ${theme.border}`,
-                                                        backgroundColor: theme.input,
-                                                        color: theme.text,
-                                                        fontSize: '12px',
-                                                        cursor: 'pointer',
-                                                        outline: 'none'
-                                                    }}
-                                                >
-                                                    <option value={10}>10</option>
-                                                    <option value={25}>25</option>
-                                                    <option value={50}>50</option>
-                                                    <option value={100}>100</option>
-                                                </select>
-                                            </div>
-                                        </div>
-
-                                        {totalPages > 1 && (
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setStatsPage(p => Math.max(1, p - 1))}
-                                                    disabled={safePage <= 1}
-                                                    style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        gap: '4px',
-                                                        padding: '6px 12px',
-                                                        borderRadius: '6px',
-                                                        border: `1px solid ${theme.border}`,
-                                                        backgroundColor: theme.card,
-                                                        color: safePage <= 1 ? theme.textMuted : theme.text,
-                                                        fontSize: '12.5px',
-                                                        fontWeight: '600',
-                                                        cursor: safePage <= 1 ? 'not-allowed' : 'pointer',
-                                                        opacity: safePage <= 1 ? 0.45 : 1,
-                                                        transition: 'all 0.15s'
-                                                    }}
-                                                >
-                                                    <ChevronLeft size={14} />
-                                                    <span>Prev</span>
-                                                </button>
-
-                                                {(() => {
-                                                    const pages: (number | string)[] = [];
-                                                    if (totalPages <= 5) {
-                                                        for (let i = 1; i <= totalPages; i++) pages.push(i);
-                                                    } else {
-                                                        if (safePage <= 3) {
-                                                            pages.push(1, 2, 3, 4, '...', totalPages);
-                                                        } else if (safePage >= totalPages - 2) {
-                                                            pages.push(1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
-                                                        } else {
-                                                            pages.push(1, '...', safePage - 1, safePage, safePage + 1, '...', totalPages);
-                                                        }
-                                                    }
-
-                                                    return pages.map((p, pIdx) => {
-                                                        if (typeof p === 'string') {
-                                                            return (
-                                                                <span key={`dots-${pIdx}`} style={{ padding: '0 4px', color: theme.textMuted, fontSize: '12px' }}>
-                                                                    ...
-                                                                </span>
-                                                            );
-                                                        }
-                                                        const isCurrent = p === safePage;
-                                                        return (
-                                                            <button
-                                                                key={p}
-                                                                type="button"
-                                                                onClick={() => setStatsPage(p)}
-                                                                style={{
-                                                                    minWidth: '32px',
-                                                                    height: '32px',
-                                                                    padding: '0 6px',
-                                                                    borderRadius: '6px',
-                                                                    border: isCurrent ? '1px solid #3B82F6' : `1px solid ${theme.border}`,
-                                                                    backgroundColor: isCurrent ? (isDarkMode ? '#1E3A8A' : '#EFF6FF') : theme.card,
-                                                                    color: isCurrent ? '#3B82F6' : theme.text,
-                                                                    fontSize: '12.5px',
-                                                                    fontWeight: isCurrent ? '700' : '500',
-                                                                    cursor: 'pointer',
-                                                                    transition: 'all 0.15s'
-                                                                }}
-                                                            >
-                                                                {p}
-                                                            </button>
-                                                        );
-                                                    });
-                                                })()}
-
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setStatsPage(p => Math.min(totalPages, p + 1))}
-                                                    disabled={safePage >= totalPages}
-                                                    style={{
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        gap: '4px',
-                                                        padding: '6px 12px',
-                                                        borderRadius: '6px',
-                                                        border: `1px solid ${theme.border}`,
-                                                        backgroundColor: theme.card,
-                                                        color: safePage >= totalPages ? theme.textMuted : theme.text,
-                                                        fontSize: '12.5px',
-                                                        fontWeight: '600',
-                                                        cursor: safePage >= totalPages ? 'not-allowed' : 'pointer',
-                                                        opacity: safePage >= totalPages ? 0.45 : 1,
-                                                        transition: 'all 0.15s'
-                                                    }}
-                                                >
-                                                    <span>Next</span>
-                                                    <ChevronRight size={14} />
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            );
-                        })()}
-                    </div>
                 </div>
             )}
 
