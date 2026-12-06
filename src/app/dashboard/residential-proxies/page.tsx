@@ -1349,17 +1349,24 @@ const ResidentialProxiesPage = () => {
                                         <tr style={{ borderBottom: `1px solid ${theme.border}`, color: theme.textMuted, fontWeight: '600' }}>
                                             <th style={{ padding: '10px 16px' }}>Period</th>
                                             <th style={{ padding: '10px 16px', textAlign: 'right' }}>Bandwidth Used</th>
-                                            <th style={{ padding: '10px 16px', textAlign: 'right' }}>Sync Samples</th>
+                                            <th style={{ padding: '10px 16px', textAlign: 'right' }}>Share</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {resUsagePeriods.slice(0, 14).map((p, i) => (
-                                            <tr key={p.period || i} style={{ borderBottom: `1px solid ${theme.border}` }}>
-                                                <td style={{ padding: '10px 16px', color: theme.text, fontWeight: '500' }}>{p.period}</td>
-                                                <td style={{ padding: '10px 16px', textAlign: 'right', color: '#F59E0B', fontWeight: '600' }}>{formatMb(Number(p.usedMb || 0))}</td>
-                                                <td style={{ padding: '10px 16px', textAlign: 'right', color: theme.textMuted }}>{p.samples}</td>
-                                            </tr>
-                                        ))}
+                                        {(() => {
+                                            const periodTotal = resLedgerStats?.periodUsedMb || resUsagePeriods.reduce((acc, item) => acc + Number(item.usedMb || 0), 0);
+                                            return resUsagePeriods.slice(0, 14).map((p, i) => {
+                                                const used = Number(p.usedMb || 0);
+                                                const sharePct = periodTotal > 0 ? Math.min(100, (used / periodTotal) * 100).toFixed(1) : '0.0';
+                                                return (
+                                                    <tr key={p.period || i} style={{ borderBottom: `1px solid ${theme.border}` }}>
+                                                        <td style={{ padding: '10px 16px', color: theme.text, fontWeight: '500' }}>{p.period}</td>
+                                                        <td style={{ padding: '10px 16px', textAlign: 'right', color: '#F59E0B', fontWeight: '600' }}>{formatMb(used)}</td>
+                                                        <td style={{ padding: '10px 16px', textAlign: 'right', color: theme.textMuted }}>{sharePct}%</td>
+                                                    </tr>
+                                                );
+                                            });
+                                        })()}
                                     </tbody>
                                 </table>
                             </div>
