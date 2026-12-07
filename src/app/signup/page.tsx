@@ -59,8 +59,21 @@ const RegisterPageContent = () => {
         e.preventDefault();
 
         // Validation
-        if (!formData.email || !formData.password) {
+        const cleanEmail = formData.email.trim().toLowerCase();
+        if (!cleanEmail || !formData.password) {
             toast.error("Please fill in all required fields.");
+            return;
+        }
+
+        const emailDomain = cleanEmail.split('@')[1] || '';
+        const blockedDomains = [
+            'example.com', 'example.org', 'example.net', 'test.com', 'test.org',
+            'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
+            'temp-mail.org', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'getnada.com',
+            'trashmail.com', 'maildrop.cc', 'dispostable.com', 'fakeinbox.com', 'mohmal.com'
+        ];
+        if (!emailDomain.includes('.') || blockedDomains.some(d => emailDomain === d || emailDomain.endsWith('.' + d))) {
+            toast.error("Temporary, test, or example email addresses are not allowed. Please use a real email.");
             return;
         }
 
@@ -78,7 +91,7 @@ const RegisterPageContent = () => {
         try {
             const apiUrl = API_URL;
             const response = await axios.post(`${apiUrl}/api/Auth/register`, {
-                email: formData.email,
+                email: cleanEmail,
                 fullName: formData.fullName?.trim() || null,
                 phoneNumber: formData.phoneNumber?.trim() || null,
                 password: formData.password,
@@ -94,8 +107,12 @@ const RegisterPageContent = () => {
             }
         } catch (error: any) {
             console.error("Registration error:", error);
-            const message = error.response?.data || "Registration failed. Please try again.";
-            toast.error(typeof message === 'string' ? message : "Registration failed.");
+            const data = error.response?.data;
+            const message =
+                (typeof data === 'object' && data?.message) ||
+                (typeof data === 'string' && data) ||
+                "Registration failed. Please try again.";
+            toast.error(message);
         } finally {
             setIsLoading(false);
         }
