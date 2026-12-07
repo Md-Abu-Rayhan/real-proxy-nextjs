@@ -493,8 +493,8 @@ export default function WalletPage() {
 
     const handlePayStationTopUp = async () => {
         const amount = Number(customBdt);
-        if (!amount || amount < 300) {
-            toast.error("Minimum deposit amount for bKash is ৳300 BDT.");
+        if (!amount || amount < 201) {
+            toast.error("Minimum deposit amount for bKash is ৳201 BDT.");
             return;
         }
 
@@ -602,8 +602,8 @@ export default function WalletPage() {
 
     const handleEpsTopUp = async () => {
         const amount = Number(customBdt);
-        if (!amount || amount < 135) {
-            toast.error("Minimum deposit amount for Nagad / Cards is ৳135 BDT ($1.00 USD).");
+        if (!amount || amount < 110) {
+            toast.error("Minimum deposit amount for Nagad / Cards is ৳110 BDT.");
             return;
         }
 
@@ -662,7 +662,7 @@ export default function WalletPage() {
 
             // Automatically continue payment if triggered by payment action
             if (actionToRun === 'bkash') {
-                if (userInfo && userInfo.userId && amount >= 300) {
+                if (userInfo && userInfo.userId && amount >= 201) {
                     await executePayStationSession(
                         amount,
                         userInfo.userId,
@@ -672,7 +672,7 @@ export default function WalletPage() {
                     );
                 }
             } else if (actionToRun === 'eps') {
-                if (amount >= 135) {
+                if (amount >= 110) {
                     await executeEpsSession(amount);
                 }
             }
@@ -933,7 +933,7 @@ export default function WalletPage() {
                                 type="button"
                                 onClick={() => {
                                     setActiveTab('bkash');
-                                    if (!customBdt || Number(customBdt) < 300) {
+                                    if (!customBdt || Number(customBdt) < 201) {
                                         setCustomBdt('1000');
                                     }
                                 }}
@@ -1021,10 +1021,10 @@ export default function WalletPage() {
                                 <div className="field-group">
                                     <div className="field-label-row">
                                         <label className="field-label">Quick Select (BDT)</label>
-                                        <span className="field-hint">Minimum Deposit: ৳300 BDT</span>
+                                        <span className="field-hint">Minimum Deposit: ৳201 BDT</span>
                                     </div>
                                     <div className="presets-row">
-                                        {[300, 500, 1000, 2500, 5000].map((amt) => {
+                                        {[201, 500, 1000, 2500, 5000].map((amt) => {
                                             const isSelected = customBdt === amt.toString();
                                             return (
                                                 <button
@@ -1047,18 +1047,18 @@ export default function WalletPage() {
                                         <span className="currency-prefix">৳</span>
                                         <input
                                             type="number"
-                                            min="300"
+                                            min="201"
                                             step="1"
                                             value={customBdt}
                                             onChange={(e) => setCustomBdt(e.target.value)}
-                                            placeholder="Enter amount (min ৳300)"
+                                            placeholder="Enter amount (min ৳201)"
                                             className="text-input"
                                         />
                                         <span className="currency-suffix">BDT</span>
                                     </div>
-                                    {customBdt !== '' && Number(customBdt) < 300 && (
+                                    {customBdt !== '' && Number(customBdt) < 201 && (
                                         <div className="min-bdt-warning bkash-warning">
-                                            ⚠️ Minimum deposit amount for bKash is ৳300 BDT
+                                            ⚠️ Minimum deposit amount for bKash is ৳201 BDT
                                         </div>
                                     )}
                                 </div>
@@ -1075,7 +1075,7 @@ export default function WalletPage() {
                                 <button
                                     type="button"
                                     onClick={handlePayStationTopUp}
-                                    disabled={isPayStationLoading || !customBdt || Number(customBdt) < 300}
+                                    disabled={isPayStationLoading || !customBdt || Number(customBdt) < 201}
                                     className="btn-primary custom-action-btn btn-bkash-theme"
                                 >
                                     {isPayStationLoading ? (
@@ -1143,10 +1143,10 @@ export default function WalletPage() {
                                 <div className="field-group">
                                     <div className="field-label-row">
                                         <label className="field-label">Quick Select (BDT)</label>
-                                        <span className="field-hint">Minimum Deposit: ৳135 BDT</span>
+                                        <span className="field-hint">Minimum Deposit: ৳110 BDT</span>
                                     </div>
                                     <div className="presets-row">
-                                        {[135, 500, 1000, 2500, 5000].map((amt) => {
+                                        {[110, 500, 1000, 2500, 5000].map((amt) => {
                                             const isSelected = customBdt === amt.toString();
                                             return (
                                                 <button
@@ -1169,18 +1169,18 @@ export default function WalletPage() {
                                         <span className="currency-prefix">৳</span>
                                         <input
                                             type="number"
-                                            min="135"
+                                            min="110"
                                             step="1"
                                             value={customBdt}
                                             onChange={(e) => setCustomBdt(e.target.value)}
-                                            placeholder="Enter amount (min ৳135)"
+                                            placeholder="Enter amount (min ৳110)"
                                             className="text-input"
                                         />
                                         <span className="currency-suffix">BDT</span>
                                     </div>
-                                    {customBdt !== '' && Number(customBdt) < 135 && (
+                                    {customBdt !== '' && Number(customBdt) < 110 && (
                                         <div className="min-bdt-warning eps-warning">
-                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳135 BDT
+                                            ⚠️ Minimum deposit amount for Nagad / Cards is ৳110 BDT
                                         </div>
                                     )}
                                 </div>
@@ -1197,7 +1197,7 @@ export default function WalletPage() {
                                 <button
                                     type="button"
                                     onClick={handleEpsTopUp}
-                                    disabled={isEpsLoading || !customBdt || Number(customBdt) < 135}
+                                    disabled={isEpsLoading || !customBdt || Number(customBdt) < 110}
                                     className="btn-primary custom-action-btn btn-eps-theme"
                                 >
                                     {isEpsLoading ? (
