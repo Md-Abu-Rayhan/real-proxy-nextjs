@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, Globe, CheckCircle2, Loader2 } from 'lucide-react';
 import LoginHeader from '@/components/layout/LoginHeader';
@@ -9,9 +9,27 @@ import { toast } from 'react-hot-toast';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { API_URL } from '@/lib/config';
-import { useEffect } from 'react';
+import CountryPhoneInput from '@/components/ui/CountryPhoneInput';
+import { DEFAULT_COUNTRY, WORLD_COUNTRIES, WorldCountry, validateAndFormatPhone } from '@/lib/countries';
 
-import { Suspense } from 'react';
+const BLOCKED_EMAIL_DOMAINS = [
+    'example.com', 'example.org', 'example.net', 'test.com', 'test.org',
+    'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
+    'temp-mail.org', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'getnada.com',
+    'trashmail.com', 'maildrop.cc', 'dispostable.com', 'fakeinbox.com', 'mohmal.com'
+];
+
+function validateEmail(rawEmail: string): { valid: boolean; error?: string } {
+    const clean = rawEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) {
+        return { valid: false, error: 'Please enter a valid email address.' };
+    }
+    const domain = clean.split('@')[1] || '';
+    if (BLOCKED_EMAIL_DOMAINS.some((d) => domain === d || domain.endsWith('.' + d))) {
+        return { valid: false, error: 'Temporary, test, or example email addresses are not allowed.' };
+    }
+    return { valid: true };
+}
 
 const RegisterPageContent = () => {
     const { t } = useLanguage();
@@ -20,6 +38,8 @@ const RegisterPageContent = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [countries, setCountries] = useState<WorldCountry[]>(WORLD_COUNTRIES);
+    const [selectedCountry, setSelectedCountry] = useState<WorldCountry>(DEFAULT_COUNTRY);
     const [formData, setFormData] = useState({
         fullName: '',
         phoneNumber: '',
@@ -29,6 +49,24 @@ const RegisterPageContent = () => {
         invitationCode: '',
         agree: false
     });
+
+    // Sync world countries from backend API if available
+    useEffect(() => {
+        let active = true;
+        axios
+            .get<WorldCountry[]>(`${API_URL}/api/Auth/countries`)
+            .then((res) => {
+                if (active && Array.isArray(res.data) && res.data.length > 0) {
+                    setCountries(res.data);
+                }
+            })
+            .catch(() => {
+                // Keep built-in WORLD_COUNTRIES list as fallback
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     // Redirect if already logged in and capture ref from URL
     useEffect(() => {
@@ -55,25 +93,64 @@ const RegisterPageContent = () => {
         }));
     };
 
+    const hasFullNameInput = formData.fullName.trim().length > 0;
+    const fullNameError = hasFullNameInput && formData.fullName.trim().length < 2 ? "Full Name must be at least 2 characters." : null;
+
+    const phoneCheck = useMemo(
+        () => validateAndFormatPhone(formData.phoneNumber, selectedCountry),
+        [formData.phoneNumber, selectedCountry]
+    );
+    const hasPhoneInput = formData.phoneNumber.trim().length > 0;
+    const phoneError = hasPhoneInput && !phoneCheck.valid ? (phoneCheck.error || "Please enter a valid phone number.") : null;
+    const phoneValid = hasPhoneInput && phoneCheck.valid;
+
+    const hasEmailInput = formData.email.trim().length > 0;
+    const emailValidation = useMemo(
+        () => (hasEmailInput ? validateEmail(formData.email) : { valid: true }),
+        [formData.email, hasEmailInput]
+    );
+    const emailError = hasEmailInput && !emailValidation.valid ? emailValidation.error : null;
+
+    const hasPasswordInput = formData.password.length > 0;
+    const passwordError = hasPasswordInput && formData.password.length < 6 ? "Password must be at least 6 characters long." : null;
+
+    const hasConfirmInput = formData.confirmPassword.length > 0;
+    const confirmPasswordError = hasConfirmInput && formData.confirmPassword !== formData.password ? "Passwords do not match." : null;
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         // Validation
+        const cleanFullName = formData.fullName.trim();
+        if (cleanFullName.length < 2) {
+            toast.error("Full Name is required (at least 2 characters).");
+            return;
+        }
+
+        if (!hasPhoneInput) {
+            toast.error("Phone Number is required.");
+            return;
+        }
+
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error || "Please enter a valid phone number.");
+            return;
+        }
+
         const cleanEmail = formData.email.trim().toLowerCase();
         if (!cleanEmail || !formData.password) {
             toast.error("Please fill in all required fields.");
             return;
         }
 
-        const emailDomain = cleanEmail.split('@')[1] || '';
-        const blockedDomains = [
-            'example.com', 'example.org', 'example.net', 'test.com', 'test.org',
-            'mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com',
-            'temp-mail.org', 'yopmail.com', 'yopmail.fr', 'yopmail.net', 'getnada.com',
-            'trashmail.com', 'maildrop.cc', 'dispostable.com', 'fakeinbox.com', 'mohmal.com'
-        ];
-        if (!emailDomain.includes('.') || blockedDomains.some(d => emailDomain === d || emailDomain.endsWith('.' + d))) {
-            toast.error("Temporary, test, or example email addresses are not allowed. Please use a real email.");
+        const emailCheck = validateEmail(cleanEmail);
+        if (!emailCheck.valid) {
+            toast.error(emailCheck.error || "Please enter a valid email.");
+            return;
+        }
+
+        if (formData.password.length < 6) {
+            toast.error("Password must be at least 6 characters long.");
             return;
         }
 
@@ -93,7 +170,8 @@ const RegisterPageContent = () => {
             const response = await axios.post(`${apiUrl}/api/Auth/register`, {
                 email: cleanEmail,
                 fullName: formData.fullName?.trim() || null,
-                phoneNumber: formData.phoneNumber?.trim() || null,
+                phoneNumber: phoneCheck.formatted,
+                countryCode: selectedCountry.code,
                 password: formData.password,
                 invitationCode: formData.invitationCode
             });
@@ -108,8 +186,13 @@ const RegisterPageContent = () => {
         } catch (error: any) {
             console.error("Registration error:", error);
             const data = error.response?.data;
+            const firstValidationError =
+                typeof data === 'object' && data?.errors
+                    ? Object.values(data.errors).flat().find((v) => typeof v === 'string')
+                    : null;
             const message =
                 (typeof data === 'object' && data?.message) ||
+                firstValidationError ||
                 (typeof data === 'string' && data) ||
                 "Registration failed. Please try again.";
             toast.error(message);
@@ -182,80 +265,93 @@ const RegisterPageContent = () => {
                         maxWidth: '540px',
                         margin: '20px 0'
                     }}>
-                        <h2 style={{ fontSize: '24px', color: '#163561', marginBottom: '10px' }}>{t.register.title}</h2>
-                        {/* Social Logins */}
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '16px', marginBottom: '24px' }}>
-                            <button style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                gap: '8px',
-                                padding: '12px',
-                                border: '1px solid #E2E8F0',
-                                borderRadius: '10px',
-                                backgroundColor: 'white',
-                                fontWeight: '500',
-                                fontSize: '15px'
-                            }}>
-                                <svg viewBox="0 0 24 24" style={{ width: '18px', height: '18px' }}>
-                                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-                                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-1 .67-2.28 1.07-3.71 1.07-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-                                    <path d="M5.84 14.11c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.09H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.91l3.66-2.8z" fill="#FBBC05" />
-                                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.66l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.09l3.66 2.84c.87-2.6 3.3-4.55 6.16-4.55z" fill="#EA4335" />
-                                </svg>
-                                Google
-                            </button>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
-                            <div style={{ flex: 1, height: '1px', backgroundColor: '#F1F5F9' }} />
-                            <span style={{ color: '#94A3B8', fontSize: '14px' }}>OR</span>
-                            <div style={{ flex: 1, height: '1px', backgroundColor: '#F1F5F9' }} />
-                        </div>
+                        <h2 style={{ fontSize: '24px', color: '#163561', marginBottom: '24px' }}>{t.register.title}</h2>
 
                         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                             <div className="form-group">
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>Full Name</label>
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                    Full Name <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
                                 <input
                                     type="text"
                                     name="fullName"
-                                    placeholder="e.g. John Doe"
-                                    style={{ width: '100%', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '15px' }}
+                                    placeholder="Enter your full name"
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px 16px',
+                                        borderRadius: '10px',
+                                        border: `1px solid ${fullNameError ? '#EF4444' : hasFullNameInput && !fullNameError ? '#10B981' : '#E2E8F0'}`,
+                                        backgroundColor: '#F8FAFC',
+                                        fontSize: '15px',
+                                        outline: 'none'
+                                    }}
                                     onChange={handleChange}
+                                    required
                                 />
+                                {fullNameError && (
+                                    <p style={{ marginTop: '6px', fontSize: '12px', color: '#EF4444' }}>{fullNameError}</p>
+                                )}
                             </div>
 
                             <div className="form-group">
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>Phone Number</label>
-                                <input
-                                    type="tel"
-                                    name="phoneNumber"
-                                    placeholder="01XXXXXXXXX"
-                                    style={{ width: '100%', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '15px' }}
-                                    onChange={handleChange}
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>{t.register.email}</label>
-                                <input
-                                    type="email"
-                                    name="email"
-                                    placeholder={t.register.emailPlaceholder}
-                                    style={{ width: '100%', padding: '12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '15px' }}
-                                    onChange={handleChange}
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                    Phone Number <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
+                                <CountryPhoneInput
+                                    value={formData.phoneNumber}
+                                    country={selectedCountry}
+                                    countries={countries}
+                                    onChange={(val) => setFormData((prev) => ({ ...prev, phoneNumber: val }))}
+                                    onCountryChange={(c) => setSelectedCountry(c)}
+                                    error={phoneError}
+                                    isValid={phoneValid}
                                     required
                                 />
                             </div>
 
                             <div className="form-group">
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>{t.register.password}</label>
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                    {t.register.email} <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
+                                <input
+                                    type="email"
+                                    name="email"
+                                    placeholder={t.register.emailPlaceholder}
+                                    style={{
+                                        width: '100%',
+                                        padding: '12px 16px',
+                                        borderRadius: '10px',
+                                        border: `1px solid ${emailError ? '#EF4444' : hasEmailInput && emailValidation.valid ? '#10B981' : '#E2E8F0'}`,
+                                        backgroundColor: '#F8FAFC',
+                                        fontSize: '15px',
+                                        outline: 'none'
+                                    }}
+                                    onChange={handleChange}
+                                    required
+                                />
+                                {emailError && (
+                                    <p style={{ marginTop: '6px', fontSize: '12px', color: '#EF4444' }}>{emailError}</p>
+                                )}
+                            </div>
+
+                            <div className="form-group">
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                    {t.register.password} <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         type={showPassword ? "text" : "password"}
                                         name="password"
                                         placeholder={t.register.passwordPlaceholder}
-                                        style={{ width: '100%', padding: '12px 48px 12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '15px' }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 48px 12px 16px',
+                                            borderRadius: '10px',
+                                            border: `1px solid ${passwordError ? '#EF4444' : hasPasswordInput && !passwordError ? '#10B981' : '#E2E8F0'}`,
+                                            backgroundColor: '#F8FAFC',
+                                            fontSize: '15px',
+                                            outline: 'none'
+                                        }}
                                         onChange={handleChange}
                                         required
                                     />
@@ -267,16 +363,29 @@ const RegisterPageContent = () => {
                                         {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                                     </button>
                                 </div>
+                                {passwordError && (
+                                    <p style={{ marginTop: '6px', fontSize: '12px', color: '#EF4444' }}>{passwordError}</p>
+                                )}
                             </div>
 
                             <div className="form-group">
-                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>{t.register.confirmPassword}</label>
+                                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                    {t.register.confirmPassword} <span style={{ color: '#EF4444' }}>*</span>
+                                </label>
                                 <div style={{ position: 'relative' }}>
                                     <input
                                         type={showConfirmPassword ? "text" : "password"}
                                         name="confirmPassword"
                                         placeholder={t.register.confirmPasswordPlaceholder}
-                                        style={{ width: '100%', padding: '12px 48px 12px 16px', borderRadius: '10px', border: '1px solid #E2E8F0', backgroundColor: '#F8FAFC', fontSize: '15px' }}
+                                        style={{
+                                            width: '100%',
+                                            padding: '12px 48px 12px 16px',
+                                            borderRadius: '10px',
+                                            border: `1px solid ${confirmPasswordError ? '#EF4444' : hasConfirmInput && !confirmPasswordError ? '#10B981' : '#E2E8F0'}`,
+                                            backgroundColor: '#F8FAFC',
+                                            fontSize: '15px',
+                                            outline: 'none'
+                                        }}
                                         onChange={handleChange}
                                         required
                                     />
@@ -288,6 +397,9 @@ const RegisterPageContent = () => {
                                         {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                                     </button>
                                 </div>
+                                {confirmPasswordError && (
+                                    <p style={{ marginTop: '6px', fontSize: '12px', color: '#EF4444' }}>{confirmPasswordError}</p>
+                                )}
                             </div>
 
                             <div className="form-group">
@@ -371,6 +483,14 @@ const RegisterPageContent = () => {
 
                 .animate-spin {
                     animation: spin 1s linear infinite;
+                }
+
+                :global(input:-webkit-autofill),
+                :global(input:-webkit-autofill:hover),
+                :global(input:-webkit-autofill:focus) {
+                    -webkit-box-shadow: 0 0 0 1000px #F8FAFC inset !important;
+                    -webkit-text-fill-color: #163561 !important;
+                    transition: background-color 5000s ease-in-out 0s;
                 }
 
                 @keyframes spin {

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import CountryPhoneInput from '@/components/ui/CountryPhoneInput';
+import { DEFAULT_COUNTRY, WorldCountry, splitPhoneCountry, validateAndFormatPhone } from '@/lib/countries';
 import {
     Wallet,
     ArrowDownRight,
@@ -94,23 +96,32 @@ export default function WalletPage() {
     const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
     const [profileModalName, setProfileModalName] = useState<string>('');
     const [profileModalPhone, setProfileModalPhone] = useState<string>('');
+    const [profileModalCountry, setProfileModalCountry] = useState<WorldCountry>(DEFAULT_COUNTRY);
     const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
     const [pendingPaymentAction, setPendingPaymentAction] = useState<'bkash' | 'eps' | null>(null);
 
-    const isValidBdPhone = useCallback((phone?: string | null): boolean => {
-        if (!phone) return false;
-        const cleaned = phone.replace(/[\s\-\(\)\+]/g, '');
-        const standard = cleaned.startsWith('880') ? cleaned.slice(2) : cleaned;
-        if (standard.length !== 11) return false;
-        if (!standard.startsWith('01')) return false;
-        if (standard === '01700000000' || standard === '01000000000' || standard === '01111111111') return false;
-        return true;
-    }, []);
+    const isValidPhoneForCountry = useCallback(
+        (phone?: string | null, country: WorldCountry = profileModalCountry): boolean => {
+            if (!phone || !phone.trim()) return false;
+            return validateAndFormatPhone(phone, country).valid;
+        },
+        [profileModalCountry]
+    );
+
+    const modalPhoneValidation = useMemo(
+        () => validateAndFormatPhone(profileModalPhone, profileModalCountry),
+        [profileModalPhone, profileModalCountry]
+    );
+    const hasModalPhoneInput = profileModalPhone.trim().length > 0;
+    const modalPhoneError = hasModalPhoneInput && !modalPhoneValidation.valid
+        ? (modalPhoneValidation.error || 'Please enter a valid phone number.')
+        : null;
+    const modalPhoneValid = hasModalPhoneInput && modalPhoneValidation.valid;
 
     const isProfileCompleted = Boolean(
-        profileModalName && 
-        profileModalName.trim().length >= 2 && 
-        isValidBdPhone(profileModalPhone)
+        profileModalName &&
+        profileModalName.trim().length >= 2 &&
+        modalPhoneValid
     );
 
     // Binance Pay State
@@ -195,24 +206,27 @@ export default function WalletPage() {
         }).then(res => {
             if (res.data) {
                 const name = res.data.fullName?.trim() || '';
-                const phone = res.data.phoneNumber?.trim() || '';
+                const rawPhone = res.data.phoneNumber?.trim() || '';
+                const split = splitPhoneCountry(rawPhone);
+                const phoneCheck = rawPhone ? validateAndFormatPhone(split.nationalNumber, split.country) : { valid: false, formatted: null };
                 if (name && name.length >= 2) {
                     localStorage.setItem('user_name', name);
                 } else {
                     localStorage.removeItem('user_name');
                 }
-                if (phone && isValidBdPhone(phone)) {
-                    localStorage.setItem('user_phone', phone);
+                if (phoneCheck.valid && phoneCheck.formatted) {
+                    localStorage.setItem('user_phone', phoneCheck.formatted);
                 } else {
                     localStorage.removeItem('user_phone');
                 }
                 if (res.data.id) localStorage.setItem('user_id', String(res.data.id));
 
                 setProfileModalName(name);
-                setProfileModalPhone(phone);
+                setProfileModalCountry(split.country);
+                setProfileModalPhone(split.nationalNumber);
 
                 // Auto-show popup if phone or name is missing or invalid
-                if (!name || name.length < 2 || !isValidBdPhone(phone)) {
+                if (!name || name.length < 2 || !phoneCheck.valid) {
                     setShowProfileModal(true);
                 }
             }
@@ -222,13 +236,16 @@ export default function WalletPage() {
             const userInfo = getUserFromToken();
             const effName = storedName || userInfo?.fullName || '';
             const effPhone = storedPhone || userInfo?.phoneNumber || '';
+            const split = splitPhoneCountry(effPhone);
+            const phoneCheck = effPhone ? validateAndFormatPhone(split.nationalNumber, split.country) : { valid: false, formatted: null };
             setProfileModalName(effName);
-            setProfileModalPhone(effPhone);
-            if (!effName || effName.trim().length < 2 || !isValidBdPhone(effPhone)) {
+            setProfileModalCountry(split.country);
+            setProfileModalPhone(split.nationalNumber);
+            if (!effName || effName.trim().length < 2 || !phoneCheck.valid) {
                 setShowProfileModal(true);
             }
         });
-    }, [isValidBdPhone]);
+    }, []);
 
     // Check return callback from PayStation
     useEffect(() => {
@@ -514,7 +531,7 @@ export default function WalletPage() {
         }
 
         const effectiveName = profileModalName.trim();
-        const effectivePhone = profileModalPhone.trim();
+        const effectivePhone = modalPhoneValidation.formatted || profileModalPhone.trim();
         await executePayStationSession(amount, userInfo.userId, userInfo.email, effectiveName, effectivePhone);
     };
 
@@ -525,7 +542,7 @@ export default function WalletPage() {
         name: string,
         phone: string
     ) => {
-        if (!phone || !isValidBdPhone(phone) || !name || name.trim().length < 2) {
+        if (!phone || !isValidPhoneForCountry(phone) || !name || name.trim().length < 2) {
             setShowProfileModal(true);
             setPendingPaymentAction('bkash');
             toast.error("🔒 Payment Locked: Valid Full Name and Mobile Number are required.");
@@ -628,16 +645,22 @@ export default function WalletPage() {
     const handleSaveProfileAndPay = async (e: React.FormEvent) => {
         e.preventDefault();
         const cleanName = profileModalName.trim();
-        const cleanPhone = profileModalPhone.trim();
+        const rawPhone = profileModalPhone.trim();
 
         if (!cleanName || cleanName.length < 2) {
             toast.error("Please enter your real Full Name (at least 2 characters).");
             return;
         }
-        if (!isValidBdPhone(cleanPhone)) {
-            toast.error("Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX).");
+        if (!rawPhone) {
+            toast.error("Please enter your Mobile Phone Number.");
             return;
         }
+        const phoneCheck = validateAndFormatPhone(rawPhone, profileModalCountry);
+        if (!phoneCheck.valid || !phoneCheck.formatted) {
+            toast.error(phoneCheck.error || "Please enter a valid phone number.");
+            return;
+        }
+        const cleanPhone = phoneCheck.formatted;
 
         setIsSavingProfile(true);
         const token = localStorage.getItem('auth_token');
@@ -649,7 +672,8 @@ export default function WalletPage() {
             if (token) {
                 await axios.post(`${API_URL}/api/Auth/profile`, {
                     fullName: cleanName,
-                    phoneNumber: cleanPhone
+                    phoneNumber: cleanPhone,
+                    countryCode: profileModalCountry.code
                 }, {
                     headers: { Authorization: `Bearer ${token}` }
                 });
@@ -3808,28 +3832,19 @@ export default function WalletPage() {
 
                             <div style={{ marginBottom: '20px' }}>
                                 <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', color: '#334155', marginBottom: '6px' }}>
-                                    Mobile Phone Number
+                                    Mobile Phone Number <span style={{ color: '#EF4444' }}>*</span>
                                 </label>
-                                <input
-                                    type="tel"
-                                    required
+                                <CountryPhoneInput
                                     value={profileModalPhone}
-                                    onChange={(e) => setProfileModalPhone(e.target.value)}
-                                    placeholder="01XXXXXXXXX"
-                                    style={{
-                                        width: '100%',
-                                        padding: '10px 12px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #CBD5E1',
-                                        fontSize: '14px',
-                                        outline: 'none',
-                                        color: '#0F172A',
-                                        backgroundColor: '#FFFFFF',
-                                        boxSizing: 'border-box'
-                                    }}
+                                    country={profileModalCountry}
+                                    onChange={(val) => setProfileModalPhone(val)}
+                                    onCountryChange={(c) => setProfileModalCountry(c)}
+                                    error={modalPhoneError}
+                                    isValid={modalPhoneValid}
+                                    required
                                 />
                                 <div style={{ fontSize: '11.5px', color: '#94A3B8', marginTop: '4px' }}>
-                                    Used for bKash verification and payment receipt.
+                                    Used for payment verification and receipt.
                                 </div>
                             </div>
 

@@ -1,10 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     User,
     Mail,
-    Phone,
     Wallet,
     Gift,
     Copy,
@@ -14,8 +13,7 @@ import {
     Lock,
     ArrowRight,
     Loader2,
-    CheckCircle2,
-    AlertCircle
+    CheckCircle2
 } from 'lucide-react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
@@ -23,6 +21,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { API_URL } from '@/lib/config';
 import { useWallet } from '@/context/WalletContext';
+import CountryPhoneInput from '@/components/ui/CountryPhoneInput';
+import { DEFAULT_COUNTRY, WorldCountry, splitPhoneCountry, validateAndFormatPhone } from '@/lib/countries';
 
 interface UserProfileData {
     id: number;
@@ -47,8 +47,10 @@ export default function ProfilePage() {
     const [profile, setProfile] = useState<UserProfileData | null>(null);
     const [fullName, setFullName] = useState<string>('');
     const [phoneNumber, setPhoneNumber] = useState<string>('');
+    const [phoneCountry, setPhoneCountry] = useState<WorldCountry>(DEFAULT_COUNTRY);
     const [originalName, setOriginalName] = useState<string>('');
     const [originalPhone, setOriginalPhone] = useState<string>('');
+    const [originalCountry, setOriginalCountry] = useState<WorldCountry>(DEFAULT_COUNTRY);
 
     // Dark mode observer matching residential-proxies
     useEffect(() => {
@@ -92,18 +94,20 @@ export default function ProfilePage() {
         infoBorder: '#E2E8F0'
     };
 
-    // Bangladeshi 11-digit phone validation
-    const isValidBdPhone = useCallback((phone?: string | null): boolean => {
-        if (!phone) return false;
-        const cleaned = phone.replace(/[\s\-\(\)\+]/g, '');
-        const standard = cleaned.startsWith('880') ? cleaned.slice(2) : cleaned;
-        if (standard.length !== 11) return false;
-        if (!standard.startsWith('01')) return false;
-        if (standard === '01700000000' || standard === '01000000000' || standard === '01111111111') return false;
-        return true;
-    }, []);
+    const phoneCheck = useMemo(
+        () => validateAndFormatPhone(phoneNumber, phoneCountry),
+        [phoneNumber, phoneCountry]
+    );
+    const hasPhoneInput = phoneNumber.trim().length > 0;
+    const phoneError = hasPhoneInput && !phoneCheck.valid
+        ? (phoneCheck.error || 'Please enter a valid phone number.')
+        : null;
+    const phoneValid = hasPhoneInput && phoneCheck.valid;
 
-    const isDirty = fullName.trim() !== originalName.trim() || phoneNumber.trim() !== originalPhone.trim();
+    const isDirty =
+        fullName.trim() !== originalName.trim() ||
+        phoneNumber.trim() !== originalPhone.trim() ||
+        phoneCountry.code !== originalCountry.code;
 
     // Fetch Profile
     const fetchProfile = useCallback(async () => {
@@ -125,12 +129,16 @@ export default function ProfilePage() {
                 setProfile(data);
 
                 const currentName = data.fullName?.trim() || '';
-                const currentPhone = data.phoneNumber?.trim() || '';
+                const rawPhone = data.phoneNumber?.trim() || '';
+                const split = splitPhoneCountry(rawPhone);
+                const parsedPhone = rawPhone ? validateAndFormatPhone(split.nationalNumber, split.country) : { valid: false, formatted: null };
 
                 setFullName(currentName);
-                setPhoneNumber(currentPhone);
+                setPhoneCountry(split.country);
+                setPhoneNumber(split.nationalNumber);
                 setOriginalName(currentName);
-                setOriginalPhone(currentPhone);
+                setOriginalCountry(split.country);
+                setOriginalPhone(split.nationalNumber);
 
                 if (currentName && currentName.length >= 2) {
                     localStorage.setItem('user_name', currentName);
@@ -138,8 +146,8 @@ export default function ProfilePage() {
                     localStorage.removeItem('user_name');
                 }
 
-                if (currentPhone && isValidBdPhone(currentPhone)) {
-                    localStorage.setItem('user_phone', currentPhone);
+                if (parsedPhone.valid && parsedPhone.formatted) {
+                    localStorage.setItem('user_phone', parsedPhone.formatted);
                 } else {
                     localStorage.removeItem('user_phone');
                 }
@@ -150,7 +158,7 @@ export default function ProfilePage() {
         } finally {
             setLoading(false);
         }
-    }, [router, isValidBdPhone]);
+    }, [router]);
 
     useEffect(() => {
         fetchProfile();
@@ -161,17 +169,23 @@ export default function ProfilePage() {
         if (e) e.preventDefault();
 
         const cleanName = fullName.trim();
-        const cleanPhone = phoneNumber.trim();
+        const rawPhone = phoneNumber.trim();
 
         if (cleanName.length > 0 && cleanName.length < 2) {
             toast.error("Full Name must be at least 2 characters long.");
             return;
         }
 
-        if (cleanPhone.length > 0 && !isValidBdPhone(cleanPhone)) {
-            toast.error("Please enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX).");
+        if (!rawPhone) {
+            toast.error("Mobile Phone Number is required.");
             return;
         }
+
+        if (!phoneCheck.valid) {
+            toast.error(phoneCheck.error || "Please enter a valid phone number.");
+            return;
+        }
+        const savedPhone = rawPhone.length > 0 ? (phoneCheck.formatted || rawPhone) : '';
 
         setSaving(true);
         try {
@@ -184,7 +198,8 @@ export default function ProfilePage() {
 
             const res = await axios.post(`${API_URL}/api/Auth/profile`, {
                 fullName: cleanName,
-                phoneNumber: cleanPhone
+                phoneNumber: savedPhone || null,
+                countryCode: phoneCountry.code
             }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -193,7 +208,8 @@ export default function ProfilePage() {
                 toast.success("Profile updated successfully!");
 
                 setOriginalName(cleanName);
-                setOriginalPhone(cleanPhone);
+                setOriginalPhone(rawPhone);
+                setOriginalCountry(phoneCountry);
 
                 if (cleanName && cleanName.length >= 2) {
                     localStorage.setItem('user_name', cleanName);
@@ -201,8 +217,8 @@ export default function ProfilePage() {
                     localStorage.removeItem('user_name');
                 }
 
-                if (cleanPhone && isValidBdPhone(cleanPhone)) {
-                    localStorage.setItem('user_phone', cleanPhone);
+                if (savedPhone && phoneCheck.valid) {
+                    localStorage.setItem('user_phone', savedPhone);
                 } else {
                     localStorage.removeItem('user_phone');
                 }
@@ -211,7 +227,7 @@ export default function ProfilePage() {
                     setProfile({
                         ...profile,
                         fullName: cleanName,
-                        phoneNumber: cleanPhone
+                        phoneNumber: savedPhone || null
                     });
                 }
             } else {
@@ -229,6 +245,7 @@ export default function ProfilePage() {
     const handleReset = () => {
         setFullName(originalName);
         setPhoneNumber(originalPhone);
+        setPhoneCountry(originalCountry);
         toast("Form reverted to saved profile.", { icon: '↩️' });
     };
 
@@ -401,37 +418,20 @@ export default function ProfilePage() {
                         {/* Mobile Phone Number */}
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             <label style={{ fontSize: '13px', fontWeight: '600', color: theme.text }}>
-                                Mobile Phone Number (11 digits) <span style={{ color: '#EF4444' }}>*</span>
+                                Mobile Phone Number <span style={{ color: '#EF4444' }}>*</span>
                             </label>
-                            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                                <Phone size={16} color={theme.textMuted} style={{ position: 'absolute', left: '14px', pointerEvents: 'none' }} />
-                                <input
-                                    type="tel"
-                                    value={phoneNumber}
-                                    onChange={(e) => setPhoneNumber(e.target.value)}
-                                    placeholder="01XXXXXXXXX"
-                                    maxLength={15}
-                                    style={{
-                                        width: '100%',
-                                        height: '44px',
-                                        padding: '0 38px',
-                                        backgroundColor: theme.inputBg,
-                                        border: `1.5px solid ${theme.inputBorder}`,
-                                        borderRadius: '10px',
-                                        fontSize: '14px',
-                                        color: theme.text,
-                                        outline: 'none',
-                                        boxSizing: 'border-box'
-                                    }}
-                                />
-                                {isValidBdPhone(phoneNumber) ? (
-                                    <CheckCircle2 size={16} color="#10B981" style={{ position: 'absolute', right: '14px', pointerEvents: 'none' }} />
-                                ) : phoneNumber.length > 0 ? (
-                                    <AlertCircle size={16} color="#F59E0B" style={{ position: 'absolute', right: '14px', pointerEvents: 'none' }} />
-                                ) : null}
-                            </div>
+                            <CountryPhoneInput
+                                value={phoneNumber}
+                                country={phoneCountry}
+                                onChange={(val) => setPhoneNumber(val)}
+                                onCountryChange={(c) => setPhoneCountry(c)}
+                                error={phoneError}
+                                isValid={phoneValid}
+                                required
+                                darkMode={isDarkMode}
+                            />
                             <span style={{ fontSize: '12px', color: theme.textMuted }}>
-                                Required 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX).
+                                Supports all international country codes (e.g. +880 17XXXXXXXX).
                             </span>
                         </div>
 
