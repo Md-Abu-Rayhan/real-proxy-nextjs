@@ -38,6 +38,10 @@ const RegisterPageContent = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const [step, setStep] = useState<1 | 2>(1);
+    const [otp, setOtp] = useState('');
+    const [resendCooldown, setResendCooldown] = useState(0);
+    const [honeypot, setHoneypot] = useState('');
     const [countries, setCountries] = useState<WorldCountry[]>(WORLD_COUNTRIES);
     const [selectedCountry, setSelectedCountry] = useState<WorldCountry>(DEFAULT_COUNTRY);
     const [formData, setFormData] = useState({
@@ -49,6 +53,12 @@ const RegisterPageContent = () => {
         invitationCode: '',
         agree: false
     });
+
+    useEffect(() => {
+        if (resendCooldown <= 0) return;
+        const timer = setTimeout(() => setResendCooldown((prev) => prev - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [resendCooldown]);
 
     // Sync world countries from backend API if available
     useEffect(() => {
@@ -117,85 +127,141 @@ const RegisterPageContent = () => {
     const hasConfirmInput = formData.confirmPassword.length > 0;
     const confirmPasswordError = hasConfirmInput && formData.confirmPassword !== formData.password ? "Passwords do not match." : null;
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
+    const extractApiError = (error: any, fallback: string) => {
+        const data = error.response?.data;
+        const firstValidationError =
+            typeof data === 'object' && data?.errors
+                ? Object.values(data.errors).flat().find((v) => typeof v === 'string')
+                : null;
+        return (
+            (typeof data === 'object' && data?.message) ||
+            (typeof firstValidationError === 'string' && firstValidationError) ||
+            (typeof data === 'string' && data) ||
+            fallback
+        );
+    };
 
-        // Validation
+    const validateStepOne = () => {
         const cleanFullName = formData.fullName.trim();
         if (cleanFullName.length < 2) {
             toast.error("Full Name is required (at least 2 characters).");
-            return;
+            return null;
         }
 
         if (!hasPhoneInput) {
             toast.error("Phone Number is required.");
-            return;
+            return null;
         }
 
         if (!phoneCheck.valid) {
             toast.error(phoneCheck.error || "Please enter a valid phone number.");
-            return;
+            return null;
         }
 
         const cleanEmail = formData.email.trim().toLowerCase();
         if (!cleanEmail || !formData.password) {
             toast.error("Please fill in all required fields.");
-            return;
+            return null;
         }
 
         const emailCheck = validateEmail(cleanEmail);
         if (!emailCheck.valid) {
             toast.error(emailCheck.error || "Please enter a valid email.");
-            return;
+            return null;
         }
 
-        if (formData.password.length < 6) {
-            toast.error("Password must be at least 6 characters long.");
-            return;
+        if (formData.password.length < 6 || formData.password.length > 128) {
+            toast.error("Password must be between 6 and 128 characters.");
+            return null;
         }
 
         if (formData.password !== formData.confirmPassword) {
             toast.error("Passwords do not match!");
-            return;
+            return null;
         }
 
         if (!formData.agree) {
             toast.error("You must agree to the Terms and Privacy Policy.");
+            return null;
+        }
+
+        return { cleanFullName, cleanEmail };
+    };
+
+    const sendSignupOtp = async (isResend = false) => {
+        const valid = validateStepOne();
+        if (!valid) return;
+
+        if (isResend && resendCooldown > 0) return;
+
+        setIsLoading(true);
+        try {
+            const response = await axios.post(`${API_URL}/api/Auth/register/send-otp`, {
+                email: valid.cleanEmail,
+                fullName: valid.cleanFullName,
+                phoneNumber: phoneCheck.formatted,
+                countryCode: selectedCountry.code,
+                password: formData.password,
+                invitationCode: formData.invitationCode.trim(),
+                website: honeypot
+            });
+
+            if (response.status === 200) {
+                toast.success(response.data?.message || "Verification code sent to your email!");
+                setStep(2);
+                setOtp('');
+                setResendCooldown(60);
+            }
+        } catch (error: any) {
+            console.error("Send signup OTP error:", error);
+            toast.error(extractApiError(error, "Failed to send verification code. Please try again."));
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (step === 1) {
+            await sendSignupOtp(false);
+            return;
+        }
+
+        const valid = validateStepOne();
+        if (!valid) {
+            setStep(1);
+            return;
+        }
+
+        const cleanOtp = otp.replace(/\D/g, '');
+        if (!/^\d{6}$/.test(cleanOtp)) {
+            toast.error("Please enter the 6-digit verification code sent to your email.");
             return;
         }
 
         setIsLoading(true);
         try {
-            const apiUrl = API_URL;
-            const response = await axios.post(`${apiUrl}/api/Auth/register`, {
-                email: cleanEmail,
-                fullName: formData.fullName?.trim() || null,
+            const response = await axios.post(`${API_URL}/api/Auth/register`, {
+                email: valid.cleanEmail,
+                fullName: valid.cleanFullName,
                 phoneNumber: phoneCheck.formatted,
                 countryCode: selectedCountry.code,
                 password: formData.password,
-                invitationCode: formData.invitationCode
+                otp: cleanOtp,
+                invitationCode: formData.invitationCode.trim(),
+                website: honeypot
             });
 
             if (response.status === 200 || response.status === 201) {
-                toast.success("User registered successfully!");
-                // Optionally redirect to login
+                toast.success("Email verified! Account created successfully.");
                 setTimeout(() => {
                     router.push('/login');
-                }, 2000);
+                }, 1500);
             }
         } catch (error: any) {
             console.error("Registration error:", error);
-            const data = error.response?.data;
-            const firstValidationError =
-                typeof data === 'object' && data?.errors
-                    ? Object.values(data.errors).flat().find((v) => typeof v === 'string')
-                    : null;
-            const message =
-                (typeof data === 'object' && data?.message) ||
-                firstValidationError ||
-                (typeof data === 'string' && data) ||
-                "Registration failed. Please try again.";
-            toast.error(message);
+            toast.error(extractApiError(error, "Registration failed. Please try again."));
         } finally {
             setIsLoading(false);
         }
@@ -265,9 +331,30 @@ const RegisterPageContent = () => {
                         maxWidth: '540px',
                         margin: '20px 0'
                     }}>
-                        <h2 style={{ fontSize: '24px', color: '#163561', marginBottom: '24px' }}>{t.register.title}</h2>
+                        <h2 style={{ fontSize: '24px', color: '#163561', marginBottom: step === 2 ? '8px' : '24px' }}>
+                            {step === 2 ? 'Verify Your Email' : t.register.title}
+                        </h2>
+                        {step === 2 && (
+                            <p style={{ fontSize: '14px', color: '#64748B', marginBottom: '20px', lineHeight: 1.5 }}>
+                                We sent a 6-digit verification code to <strong style={{ color: '#163561' }}>{formData.email.trim().toLowerCase()}</strong>. The code expires in 5 minutes.
+                            </p>
+                        )}
 
                         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                            {/* Honeypot anti-bot field */}
+                            <input
+                                type="text"
+                                name="website"
+                                value={honeypot}
+                                onChange={(e) => setHoneypot(e.target.value)}
+                                tabIndex={-1}
+                                autoComplete="off"
+                                aria-hidden="true"
+                                style={{ position: 'absolute', left: '-9999px', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
+                            />
+
+                            {step === 1 ? (
+                                <>
                             <div className="form-group">
                                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
                                     Full Name <span style={{ color: '#EF4444' }}>*</span>
@@ -275,6 +362,7 @@ const RegisterPageContent = () => {
                                 <input
                                     type="text"
                                     name="fullName"
+                                    value={formData.fullName}
                                     placeholder="Enter your full name"
                                     style={{
                                         width: '100%',
@@ -316,6 +404,7 @@ const RegisterPageContent = () => {
                                 <input
                                     type="email"
                                     name="email"
+                                    value={formData.email}
                                     placeholder={t.register.emailPlaceholder}
                                     style={{
                                         width: '100%',
@@ -342,6 +431,7 @@ const RegisterPageContent = () => {
                                     <input
                                         type={showPassword ? "text" : "password"}
                                         name="password"
+                                        value={formData.password}
                                         placeholder={t.register.passwordPlaceholder}
                                         style={{
                                             width: '100%',
@@ -354,6 +444,7 @@ const RegisterPageContent = () => {
                                         }}
                                         onChange={handleChange}
                                         required
+                                        maxLength={128}
                                     />
                                     <button
                                         type="button"
@@ -376,6 +467,7 @@ const RegisterPageContent = () => {
                                     <input
                                         type={showConfirmPassword ? "text" : "password"}
                                         name="confirmPassword"
+                                        value={formData.confirmPassword}
                                         placeholder={t.register.confirmPasswordPlaceholder}
                                         style={{
                                             width: '100%',
@@ -388,6 +480,7 @@ const RegisterPageContent = () => {
                                         }}
                                         onChange={handleChange}
                                         required
+                                        maxLength={128}
                                     />
                                     <button
                                         type="button"
@@ -419,6 +512,7 @@ const RegisterPageContent = () => {
                                     type="checkbox"
                                     name="agree"
                                     id="agree"
+                                    checked={formData.agree}
                                     style={{ width: '18px', height: '18px', borderRadius: '4px' }}
                                     onChange={handleChange}
                                 />
@@ -426,6 +520,63 @@ const RegisterPageContent = () => {
                                     {t.register.agreeText} <a href="#" style={{ color: '#0086FF' }}>{t.register.terms}</a> {t.common.and} <a href="#" style={{ color: '#0086FF' }}>{t.register.privacy}</a>.
                                 </label>
                             </div>
+                                </>
+                            ) : (
+                                <div className="form-group">
+                                    <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: '500', color: '#163561' }}>
+                                        Verification Code (OTP) <span style={{ color: '#EF4444' }}>*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="otp"
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        maxLength={6}
+                                        value={otp}
+                                        onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                                        placeholder="000000"
+                                        style={{
+                                            width: '100%',
+                                            padding: '14px 16px',
+                                            borderRadius: '10px',
+                                            border: `1px solid ${otp.length === 6 ? '#10B981' : '#E2E8F0'}`,
+                                            backgroundColor: '#F8FAFC',
+                                            fontSize: '22px',
+                                            fontWeight: 700,
+                                            letterSpacing: '8px',
+                                            textAlign: 'center',
+                                            fontFamily: 'monospace',
+                                            color: '#163561',
+                                            outline: 'none'
+                                        }}
+                                        required
+                                    />
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '13px' }}>
+                                        <button
+                                            type="button"
+                                            onClick={() => { setStep(1); setOtp(''); }}
+                                            style={{ background: 'none', border: 'none', color: '#64748B', cursor: 'pointer', padding: 0 }}
+                                        >
+                                            Edit details
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={isLoading || resendCooldown > 0}
+                                            onClick={() => sendSignupOtp(true)}
+                                            style={{
+                                                background: 'none',
+                                                border: 'none',
+                                                color: resendCooldown > 0 ? '#94A3B8' : '#0086FF',
+                                                fontWeight: 600,
+                                                cursor: resendCooldown > 0 ? 'not-allowed' : 'pointer',
+                                                padding: 0
+                                            }}
+                                        >
+                                            {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : 'Resend code'}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
 
                             <button
                                 type="submit"
@@ -447,7 +598,9 @@ const RegisterPageContent = () => {
                                 }}
                             >
                                 {isLoading && <Loader2 className="animate-spin" size={20} />}
-                                {isLoading ? t.register.signingUp : t.register.signup}
+                                {step === 1
+                                    ? (isLoading ? 'Sending code...' : 'Send Verification Code')
+                                    : (isLoading ? 'Verifying...' : 'Verify & Create Account')}
                             </button>
 
                             <p style={{ textAlign: 'center', fontSize: '14px', color: '#666', marginTop: '16px' }}>
