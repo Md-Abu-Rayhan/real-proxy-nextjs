@@ -176,3 +176,12 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep floating Telegram promo badge aligned nicely with Crisp chat bubble on mobile */
+@media (max-width: 600px) {
+  .promo-tg-badge {
+    bottom: 24px !important;
+    left: 16px !important;
+    max-width: calc(100vw - 104px) !important;
+  }
+}

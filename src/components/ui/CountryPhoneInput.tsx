@@ -178,7 +178,7 @@ export default function CountryPhoneInput({
       : 'none';
 
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%' }}>
+    <div ref={containerRef} style={{ position: 'relative', width: '100%', minWidth: 0 }}>
       <div
         style={{
           display: 'flex',
@@ -193,6 +193,7 @@ export default function CountryPhoneInput({
       >
         <button
           type="button"
+          className="cpi-trigger"
           onClick={() => setOpen((prev) => !prev)}
           aria-label="Select country code"
           aria-expanded={open}
@@ -237,6 +238,7 @@ export default function CountryPhoneInput({
         <input
           type="tel"
           name="phoneNumber"
+          className="cpi-input"
           value={value}
           onChange={handlePhoneChange}
           onFocus={() => setFocused(true)}
@@ -324,7 +326,7 @@ export default function CountryPhoneInput({
             />
           </div>
 
-          <div style={{ maxHeight: '260px', overflowY: 'auto' }}>
+          <div style={{ maxHeight: '260px', overflowY: 'auto', WebkitOverflowScrolling: 'touch' }}>
             {filteredCountries.length === 0 ? (
               <div
                 style={{
@@ -406,6 +408,20 @@ export default function CountryPhoneInput({
           </div>
         </div>
       )}
+
+      <style jsx>{`
+        @media (max-width: 480px) {
+          .cpi-trigger {
+            padding: 0 9px !important;
+            gap: 5px !important;
+            font-size: 13px !important;
+          }
+          .cpi-input {
+            padding: 12px 10px !important;
+            font-size: 16px !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

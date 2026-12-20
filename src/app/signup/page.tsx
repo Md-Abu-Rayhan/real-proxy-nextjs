@@ -254,10 +254,35 @@ const RegisterPageContent = () => {
             });
 
             if (response.status === 200 || response.status === 201) {
-                toast.success("Email verified! Account created successfully.");
-                setTimeout(() => {
+                let authData = response.data;
+                if (!authData?.token) {
+                    try {
+                        const loginRes = await axios.post(`${API_URL}/api/Auth/login`, {
+                            email: valid.cleanEmail,
+                            password: formData.password
+                        });
+                        authData = loginRes.data;
+                    } catch (loginErr) {
+                        console.error("Auto-login after signup failed:", loginErr);
+                    }
+                }
+
+                if (authData?.token) {
+                    localStorage.setItem('auth_token', authData.token);
+                    localStorage.setItem('user_email', valid.cleanEmail);
+                    if (authData.user) {
+                        if (authData.user.id) localStorage.setItem('user_id', String(authData.user.id));
+                        if (authData.user.fullName?.trim()) localStorage.setItem('user_name', authData.user.fullName.trim());
+                        else localStorage.removeItem('user_name');
+                        if (authData.user.phoneNumber?.trim()) localStorage.setItem('user_phone', authData.user.phoneNumber.trim());
+                        else localStorage.removeItem('user_phone');
+                    }
+                    toast.success("Email verified! Redirecting to dashboard...");
+                    router.push('/dashboard');
+                } else {
+                    toast.success("Email verified! Account created successfully.");
                     router.push('/login');
-                }, 1500);
+                }
             }
         } catch (error: any) {
             console.error("Registration error:", error);
@@ -272,7 +297,7 @@ const RegisterPageContent = () => {
             <LoginHeader />
 
             <section className="register-section">
-                <div className="container" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '60px', alignItems: 'center', maxWidth: '1400px', minHeight: 'calc(100vh - 60px)' }}>
+                <div className="container register-container" style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '60px', alignItems: 'center', maxWidth: '1400px', minHeight: 'calc(100vh - 80px)' }}>
 
                     {/* Left Column: Marketing */}
                     <div className="register-marketing" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -449,7 +474,8 @@ const RegisterPageContent = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', border: 'none', background: 'none' }}
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', border: 'none', background: 'none', padding: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                     >
                                         {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                                     </button>
@@ -485,7 +511,8 @@ const RegisterPageContent = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        style={{ position: 'absolute', right: '16px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', border: 'none', background: 'none' }}
+                                        aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                                        style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94A3B8', border: 'none', background: 'none', padding: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                                     >
                                         {showConfirmPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                                     </button>
@@ -507,16 +534,16 @@ const RegisterPageContent = () => {
                                 />
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '4px 0' }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', margin: '4px 0' }}>
                                 <input
                                     type="checkbox"
                                     name="agree"
                                     id="agree"
                                     checked={formData.agree}
-                                    style={{ width: '18px', height: '18px', borderRadius: '4px' }}
+                                    style={{ width: '18px', height: '18px', borderRadius: '4px', flexShrink: 0, marginTop: '2px', cursor: 'pointer' }}
                                     onChange={handleChange}
                                 />
-                                <label htmlFor="agree" style={{ fontSize: '14px', color: '#666' }}>
+                                <label htmlFor="agree" style={{ fontSize: '14px', color: '#666', lineHeight: 1.45, cursor: 'pointer' }}>
                                     {t.register.agreeText} <a href="#" style={{ color: '#0086FF' }}>{t.register.terms}</a> {t.common.and} <a href="#" style={{ color: '#0086FF' }}>{t.register.privacy}</a>.
                                 </label>
                             </div>
@@ -529,6 +556,7 @@ const RegisterPageContent = () => {
                                     <input
                                         type="text"
                                         name="otp"
+                                        className="otp-input"
                                         inputMode="numeric"
                                         autoComplete="one-time-code"
                                         maxLength={6}
@@ -551,7 +579,7 @@ const RegisterPageContent = () => {
                                         }}
                                         required
                                     />
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '13px' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '12px', fontSize: '13px' }}>
                                         <button
                                             type="button"
                                             onClick={() => { setStep(1); setOtp(''); }}
@@ -614,23 +642,63 @@ const RegisterPageContent = () => {
 
             <style jsx>{`
                 @media (max-width: 1024px) {
-                    .container {
-                        grid-template-columns: 1fr !important;
-                        gap: 40px !important;
+                    .register-section {
+                        padding-bottom: 96px !important;
+                    }
+                    .register-container {
+                        grid-template-columns: minmax(0, 1fr) !important;
+                        gap: 0 !important;
+                        justify-items: center !important;
+                        align-items: start !important;
+                        min-height: auto !important;
                     }
                     .register-marketing {
-                        text-align: center;
-                        align-items: center;
-                        padding: 0 20px;
+                        display: none !important;
                     }
-                    .register-marketing h1 { font-size: 32px !important; }
-                    .register-marketing div { align-items: center; }
+                    .register-card {
+                        margin: 24px auto !important;
+                        min-width: 0 !important;
+                        max-width: 540px !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
                 }
 
                 @media (max-width: 600px) {
+                    .register-section {
+                        padding-bottom: 92px !important;
+                    }
+                    .register-container {
+                        padding: 0 12px !important;
+                    }
                     .register-card {
-                        padding: 24px !important;
+                        padding: 20px 16px !important;
                         border-radius: 16px !important;
+                        margin: 14px auto !important;
+                    }
+                    .register-card h2 {
+                        font-size: 21px !important;
+                        margin-bottom: 16px !important;
+                    }
+                    .register-card form {
+                        gap: 14px !important;
+                    }
+                    .register-card :global(input:not([type="checkbox"])) {
+                        font-size: 16px !important;
+                    }
+                    .register-card :global(.otp-input) {
+                        font-size: 20px !important;
+                        letter-spacing: 6px !important;
+                        padding: 12px !important;
+                    }
+                }
+
+                @media (max-width: 380px) {
+                    .register-container {
+                        padding: 0 8px !important;
+                    }
+                    .register-card {
+                        padding: 18px 14px !important;
                     }
                 }
 

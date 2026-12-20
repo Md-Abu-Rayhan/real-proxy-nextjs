@@ -17,13 +17,14 @@ export const PromoTelegramBadge = () => {
                 exit={{ opacity: 0, y: 15, scale: 0.95 }}
                 whileHover={{ y: -2, scale: 1.03 }}
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                className="promo-tg-badge"
                 style={{
                     position: 'fixed',
                     bottom: '20px',
-                    left: '20px',
+                    left: '16px',
                     zIndex: 9999,
                     width: 'fit-content',
-                    maxWidth: 'calc(100vw - 40px)',
+                    maxWidth: 'calc(100vw - 104px)',
                     boxSizing: 'border-box'
                 }}
             >
