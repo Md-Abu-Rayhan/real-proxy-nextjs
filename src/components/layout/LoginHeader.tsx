@@ -7,17 +7,17 @@ const LoginHeader = () => {
 
     return (
         <header className="login-header" style={{
-            height: '80px',
+            height: '72px',
             display: 'flex',
             alignItems: 'center',
             backgroundColor: 'white',
-            borderBottom: '1px solid #f0f0f0',
+            borderBottom: '1px solid #E2E8F0',
             width: '100%'
         }}>
             <div className="container login-header-inner" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                {/* Logo */}
-                <Link href="/" style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', textDecoration: 'none' }}>
-                    <img src="/logo.png" alt="Logo" className="login-header-logo" style={{ height: '55px', width: 'auto' }} />
+                {/* Logo (tightly cropped to remove excessive transparent padding in logo.png) */}
+                <Link href="/" style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', textDecoration: 'none', height: '48px', overflow: 'hidden' }}>
+                    <img src="/logo.png" alt="Real Proxy" className="login-header-logo" style={{ height: '108px', width: 'auto', display: 'block', marginTop: '4px' }} />
                 </Link>
 
                 {/* Language Selector */}
@@ -27,13 +27,17 @@ const LoginHeader = () => {
             <style jsx>{`
                 @media (max-width: 600px) {
                     .login-header {
-                        height: 64px !important;
+                        height: 62px !important;
                     }
                     .login-header-inner {
                         padding: 0 14px !important;
                     }
-                    .login-header-logo {
+                    .login-header :global(a) {
                         height: 40px !important;
+                    }
+                    .login-header-logo {
+                        height: 90px !important;
+                        margin-top: 3px !important;
                     }
                 }
             `}</style>
