@@ -9,8 +9,9 @@ export const translations = {
             signup: "Sign Up"
         },
         hero: {
-            title_prefix: "The World's",
-            title_suffix: "Residential Proxy Service Provider",
+            title_prefix: "Bangladesh's",
+            title_highlight: "Trusted",
+            title_suffix: "Residential Proxy Provider",
             description: "Access 50M+ real residential IPs from 190+ countries. 99.9% uptime, lightning fast speed, and industry-leading security.",
             benefit1: "50M+ Stable Residential IPs",
             benefit2: "City-level targeting coverage 190+ countries",
@@ -94,8 +95,9 @@ export const translations = {
             signup: "সাইন আপ"
         },
         hero: {
-            title_prefix: "বিশ্বের",
-            title_suffix: "আবাসিক প্রক্সি পরিষেবা প্রদানকারী",
+            title_prefix: "বাংলাদেশের",
+            title_highlight: "বিশ্বস্ত",
+            title_suffix: "আবাসিক প্রক্সি প্রদানকারী",
             description: "১৯০+ দেশ থেকে ৫০ মিলিয়নেরও বেশি আসল আবাসিক আইপি অ্যাক্সেস করুন। ৯৯.৯% আপটাইম, বিদ্যুৎ-গতি সম্পন্ন এবং শিল্প-নেতৃস্থানীয় নিরাপত্তা।",
             benefit1: "৫০ মিলিয়ন+ স্থিতিশীল আবাসিক আইপি",
             benefit2: "শহর-স্তরের টার্গেটিং কভারেজ ১৯০+ দেশ",

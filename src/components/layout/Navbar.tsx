@@ -42,16 +42,16 @@ const Navbar = () => {
             boxShadow: isScrolled ? '0 4px 12px rgba(0,0,0,0.05)' : 'none',
             borderBottom: isScrolled ? 'none' : '1px solid #f0f0f0',
             zIndex: 1000,
-            height: isScrolled ? '85px' : '110px',
+            height: isScrolled ? '68px' : '76px',
             display: 'flex',
             alignItems: 'center',
             transition: 'all 0.3s ease',
             width: '100%'
         }}>
             <div className="container nav-container">
-                {/* Logo */}
-                <Link href="/" style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', textDecoration: 'none' }}>
-                    <img src="/logo.png" alt="Logo" style={{ height: isScrolled ? '70px' : '95px', width: 'auto', transition: 'all 0.3s ease' }} />
+                {/* Logo (cropped to remove excessive transparent padding in logo.png) */}
+                <Link href="/" style={{ display: 'flex', alignItems: 'center', cursor: 'pointer', textDecoration: 'none', height: isScrolled ? '42px' : '48px', overflow: 'hidden', transition: 'height 0.3s ease' }}>
+                    <img src="/logo.png" alt="Logo" style={{ height: isScrolled ? '94px' : '108px', width: 'auto', display: 'block', marginTop: '4px', transition: 'all 0.3s ease' }} />
                 </Link>
 
                 {/* Desktop Menu Items */}

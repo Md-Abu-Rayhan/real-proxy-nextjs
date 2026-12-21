@@ -11,7 +11,7 @@ const Hero = () => {
     const { t } = useLanguage();
     return (
         <section className="hero-section" style={{
-            padding: '80px 0',
+            padding: '48px 0 56px',
             background: 'radial-gradient(circle at 70% 30%, rgba(0, 134, 255, 0.05) 0%, transparent 50%), linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)',
             minHeight: 'auto',
             display: 'flex',
@@ -26,7 +26,7 @@ const Hero = () => {
                     className="hero-content"
                 >
                     <h1 className="hero-title" style={{ lineHeight: '1.1', marginBottom: '24px', letterSpacing: '-1.5px' }}>
-                        {t.hero.title_prefix} <span style={{ color: '#0086FF' }}>#1</span> {t.hero.title_suffix} <br className="mobile-hide" />
+                        {t.hero.title_prefix} <span style={{ color: '#0086FF' }}>{t.hero.title_highlight}</span> {t.hero.title_suffix} <br className="mobile-hide" />
                     </h1>
                     <p className="hero-description" style={{ color: '#666', marginBottom: '40px', maxWidth: '540px', lineHeight: '1.6' }}>
                         {t.hero.description}
@@ -163,7 +163,7 @@ const Hero = () => {
                 }
 
                 @media (max-width: 768px) {
-                    .hero-section { padding: 40px 0 !important; }
+                    .hero-section { padding: 24px 0 40px !important; }
                     .hero-title { font-size: 32px; }
                     .hero-description { font-size: 16px; margin-bottom: 24px; }
                     .benefit-item { font-size: 14px !important; }
