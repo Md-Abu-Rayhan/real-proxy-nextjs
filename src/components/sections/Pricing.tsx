@@ -116,7 +116,9 @@ const Pricing = () => {
                         headers: { 'Authorization': `Bearer ${token}` }
                     });
 
-                    if (!(response.data && response.data.discountPercentage)) {
+                    if (response.data && response.data.discountPercentage) {
+                        setAppliedDiscount(response.data.discountPercentage);
+                    } else {
                         setAppliedDiscount(null);
                         toast.error("Promo removed: Bandwidth requirement not met");
                     }
