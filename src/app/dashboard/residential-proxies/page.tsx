@@ -27,6 +27,7 @@ import { toast } from 'react-hot-toast';
 import LoadingDashboard from "@/components/common/LoadingDashboard";
 import { motion, AnimatePresence } from "framer-motion";
 import { triggerPickBandwidthModal } from '@/components/ui/PickBandwidthModal';
+import { AndroidAppBar } from '@/components/ui/AndroidAppBar';
 
 interface ProxyInfo {
     proxyAccount: string;
@@ -878,7 +879,8 @@ const ResidentialProxiesPage = () => {
             </div>
 
             {activeTab === 'Proxy Setup' ? (
-                <div className="proxy-setup-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '32px', alignItems: 'start' }}>
+                <div className="proxy-setup-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', alignItems: 'start' }}>
+                    <AndroidAppBar />
                     <div className="proxy-generator-column">
                         <div className="generator-container">
                             {/* Upper Info Bar */}

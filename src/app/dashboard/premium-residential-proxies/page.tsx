@@ -28,6 +28,7 @@ import { useRouter } from 'next/navigation';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import LoadingDashboard from "@/components/common/LoadingDashboard";
+import { AndroidAppBar } from '@/components/ui/AndroidAppBar';
 import { motion, AnimatePresence } from "framer-motion";
 import { triggerPickBandwidthModal } from '@/components/ui/PickBandwidthModal';
 
@@ -841,7 +842,8 @@ const PremiumResidentialProxiesPage = () => {
             </div>
 
             {activeTab === 'Proxy Setup' ? (
-                <div className="proxy-setup-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '32px', alignItems: 'start' }}>
+                <div className="proxy-setup-layout" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px', alignItems: 'start' }}>
+                    <AndroidAppBar />
                     <div className="proxy-generator-column">
                         <div className="generator-container">
                             {/* Upper Info Bar */}

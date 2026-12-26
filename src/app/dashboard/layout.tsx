@@ -34,6 +34,7 @@ import {
 import { useRouter, usePathname } from 'next/navigation';
 import { triggerContactModal } from '@/components/ui/ContactModal';
 import { PickBandwidthModal } from '@/components/ui/PickBandwidthModal';
+import { PromoTelegramBadge } from '@/components/ui/PromoTelegramBadge';
 import { WalletProvider, useWallet } from '@/context/WalletContext';
 
 const HeaderWalletBadge = () => {
@@ -70,6 +71,7 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
     const [windowWidth, setWindowWidth] = useState(1200);
     const [isMounted, setIsMounted] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
+    const [showAppCard, setShowAppCard] = useState(true);
 
     const toggleDarkMode = () => {
         const nextMode = !isDarkMode;
@@ -276,6 +278,66 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                         }
                     })}
                 </div>
+
+                {/* Android App QR Card (Desktop: QR + Google Play link | Mobile: direct Install link) */}
+                <div className="sidebar-app-promo-wrap">
+                    {showAppCard && (
+                        <div className="sidebar-app-card-shell">
+                            <button
+                                type="button"
+                                className="app-promo-close"
+                                aria-label="Hide Real Proxy App card"
+                                title="Hide"
+                                onClick={() => setShowAppCard(false)}
+                            >
+                                <X size={12} />
+                            </button>
+
+                            <a
+                                href="https://play.google.com/store/apps/details?id=com.realproxy.connect"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="sidebar-app-promo sidebar-app-promo-desktop"
+                                title="Scan or click to get Real Proxy App on Google Play"
+                            >
+                                <div className="app-promo-qr">
+                                    <img src="/realproxy-app-qr.png" alt="Scan to get Real Proxy App on Google Play" />
+                                </div>
+                                <div className="app-promo-text">
+                                    <span className="app-promo-eyebrow">
+                                        <span className="app-promo-new-tag">New</span>
+                                        <span>Android app</span>
+                                    </span>
+                                    <span className="app-promo-title">Real Proxy</span>
+                                    <span className="app-promo-sub">Scan to install</span>
+                                    <span className="app-promo-link">Google Play &#8599;</span>
+                                </div>
+                            </a>
+
+                            <a
+                                href="https://play.google.com/store/apps/details?id=com.realproxy.connect"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="sidebar-app-promo sidebar-app-promo-mobile"
+                                onClick={() => setIsSidebarOpen(false)}
+                            >
+                                <div className="app-promo-icon-tile">
+                                    <img src="/logo.png" alt="Real Proxy" />
+                                </div>
+                                <div className="app-promo-text">
+                                    <span className="app-promo-eyebrow">
+                                        <span className="app-promo-new-tag">New</span>
+                                        <span>Android app</span>
+                                    </span>
+                                    <span className="app-promo-title">Real Proxy</span>
+                                    <span className="app-promo-link">Install on Google Play &#8599;</span>
+                                </div>
+                            </a>
+                        </div>
+                    )}
+
+                    <PromoTelegramBadge inline />
+                </div>
             </aside>
 
             {/* Main Content Area */}
@@ -393,16 +455,16 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                 }
 
                 .sidebar-logo {
-                    padding: 15px 20px;
+                    padding: 12px 20px;
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
                     overflow: hidden;
-                    min-height: 100px;
+                    min-height: 72px;
                 }
 
                 .logo-img {
-                    height: 75px;
+                    height: 52px;
                     width: auto;
                     transition: all 0.3s ease;
                     display: block;
@@ -440,11 +502,11 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                 .sidebar-nav {
                     flex: 1;
                     overflow-y: auto;
-                    padding: 12px 0;
+                    padding: 4px 0;
                 }
 
                 .nav-group-header {
-                    padding: 12px 32px;
+                    padding: 10px 24px 4px;
                     font-size: 11px;
                     color: #86909C;
                     display: flex;
@@ -460,12 +522,12 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                     display: flex;
                     align-items: center;
                     gap: 12px;
-                    padding: 0 32px;
-                    height: 48px;
-                    font-size: 14px;
+                    padding: 0 24px;
+                    height: 36px;
+                    font-size: 13.5px;
                     color: #4E5969;
                     text-decoration: none;
-                    transition: all 0.2s;
+                    transition: background-color 0.15s ease, color 0.15s ease;
                     position: relative;
                 }
 
@@ -514,7 +576,7 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                     margin: 0;
                 }
                 .nav-group-header {
-                    padding: 12px 24px;
+                    padding: 10px 24px 4px;
                     font-size: 11px;
                     color: #86909C;
                     display: flex;
@@ -927,6 +989,311 @@ const DashboardLayoutContent = ({ children }: { children: React.ReactNode }) => 
                 body.dark-mode .logout-btn:hover {
                     background-color: rgba(239, 68, 68, 0.18);
                     border-color: #EF4444;
+                }
+
+                /* Android App QR Card */
+                .sidebar-app-promo-wrap {
+                    padding: 12px 16px 12px;
+                    border-top: 1px solid #eef0f3;
+                    flex-shrink: 0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+
+                .sidebar-app-card-shell {
+                    position: relative;
+                }
+
+                .app-promo-close {
+                    position: absolute;
+                    top: 8px;
+                    right: 8px;
+                    z-index: 3;
+                    width: 20px;
+                    height: 20px;
+                    border-radius: 999px;
+                    border: none;
+                    background: transparent;
+                    color: #64748b;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    padding: 0;
+                    transition: background-color 0.15s ease, color 0.15s ease;
+                }
+
+                .app-promo-close:hover {
+                    background: rgba(15, 23, 42, 0.08);
+                    color: #0f172a;
+                }
+
+                body.dark-mode .app-promo-close {
+                    background: transparent;
+                    color: #94a3b8;
+                }
+
+                body.dark-mode .app-promo-close:hover {
+                    background: rgba(255, 255, 255, 0.12);
+                    color: #ffffff;
+                }
+
+                .dashboard-sidebar.collapsed .app-promo-close {
+                    display: none;
+                }
+
+                .dashboard-sidebar.collapsed .sidebar-promo-tg-inline {
+                    display: none;
+                }
+
+                .sidebar-app-promo {
+                    position: relative;
+                    display: flex;
+                    align-items: center;
+                    gap: 12px;
+                    padding: 12px;
+                    border-radius: 12px;
+                    background-color: #f8fafc;
+                    border: 1px solid #e5e7eb;
+                    color: #0f172a;
+                    text-decoration: none;
+                    overflow: hidden;
+                    transition: background-color 0.15s ease, border-color 0.15s ease;
+                }
+
+                .sidebar-app-promo::after {
+                    content: "";
+                    position: absolute;
+                    top: -20%;
+                    bottom: -20%;
+                    left: 0;
+                    width: 50%;
+                    background: linear-gradient(
+                        90deg,
+                        rgba(0, 134, 255, 0) 0%,
+                        rgba(0, 134, 255, 0.09) 50%,
+                        rgba(0, 134, 255, 0) 100%
+                    );
+                    transform: translateX(-160%) skewX(-20deg);
+                    animation: appCardShimmer 3.8s ease-in-out infinite;
+                    pointer-events: none;
+                    z-index: 1;
+                }
+
+                .sidebar-app-promo:hover {
+                    background-color: #f1f5f9;
+                    border-color: #cbd5e1;
+                }
+
+                @keyframes appCardShimmer {
+                    0% {
+                        transform: translateX(-160%) skewX(-20deg);
+                    }
+                    56%, 100% {
+                        transform: translateX(340%) skewX(-20deg);
+                    }
+                }
+
+                @media (prefers-reduced-motion: reduce) {
+                    .sidebar-app-promo::after {
+                        animation: none;
+                        display: none;
+                    }
+                }
+
+                .app-promo-eyebrow {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 6px;
+                    font-size: 11px;
+                    font-weight: 400;
+                    color: #64748b;
+                    padding-right: 22px;
+                    white-space: nowrap;
+                }
+
+                .app-promo-new-tag {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 1px 6px;
+                    border-radius: 4px;
+                    background-color: #eff6ff;
+                    color: #0066cc;
+                    border: 1px solid #bfdbfe;
+                    font-size: 10px;
+                    font-weight: 600;
+                    line-height: 1.4;
+                    flex-shrink: 0;
+                }
+
+                .app-promo-qr {
+                    position: relative;
+                    z-index: 2;
+                    width: 80px;
+                    height: 80px;
+                    border-radius: 8px;
+                    background-color: #ffffff;
+                    border: 1px solid #e5e7eb;
+                    padding: 2px;
+                    flex-shrink: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .app-promo-qr img {
+                    width: 100%;
+                    height: 100%;
+                    display: block;
+                    image-rendering: auto;
+                }
+
+                .app-promo-text {
+                    position: relative;
+                    z-index: 2;
+                    flex: 1;
+                    min-width: 0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    line-height: 1.3;
+                }
+
+                .app-promo-title {
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: #0f172a;
+                    white-space: nowrap;
+                }
+
+                .app-promo-sub {
+                    font-size: 11.5px;
+                    font-weight: 400;
+                    color: #64748b;
+                    white-space: nowrap;
+                }
+
+                .app-promo-link {
+                    margin-top: 2px;
+                    font-size: 12px;
+                    font-weight: 500;
+                    color: #0086ff;
+                    text-decoration: none;
+                    white-space: nowrap;
+                }
+
+                .sidebar-app-promo:hover .app-promo-link {
+                    text-decoration: underline;
+                    text-underline-offset: 2px;
+                }
+
+                .dashboard-sidebar.collapsed .sidebar-app-promo-wrap {
+                    padding: 12px 10px 16px;
+                }
+
+                .dashboard-sidebar.collapsed .sidebar-app-promo {
+                    justify-content: center;
+                    padding: 6px;
+                    background-color: transparent;
+                    border-color: transparent;
+                }
+
+                .dashboard-sidebar.collapsed .sidebar-app-promo::after {
+                    display: none;
+                }
+
+                .dashboard-sidebar.collapsed .app-promo-qr {
+                    width: 44px;
+                    height: 44px;
+                }
+
+                .dashboard-sidebar.collapsed .app-promo-text {
+                    display: none;
+                }
+
+                body.dark-mode .sidebar-app-promo-wrap {
+                    border-top-color: rgba(255, 255, 255, 0.08);
+                }
+
+                body.dark-mode .sidebar-app-promo {
+                    background-color: #111827;
+                    border-color: rgba(255, 255, 255, 0.08);
+                    color: #f1f5f9;
+                }
+
+                body.dark-mode .sidebar-app-promo::after {
+                    background: linear-gradient(
+                        90deg,
+                        rgba(56, 189, 248, 0) 0%,
+                        rgba(56, 189, 248, 0.12) 50%,
+                        rgba(56, 189, 248, 0) 100%
+                    );
+                }
+
+                body.dark-mode .sidebar-app-promo:hover {
+                    background-color: #162032;
+                    border-color: rgba(255, 255, 255, 0.14);
+                }
+
+                body.dark-mode .app-promo-eyebrow {
+                    color: #94a3b8;
+                }
+
+                body.dark-mode .app-promo-new-tag {
+                    background-color: rgba(56, 189, 248, 0.14);
+                    border-color: rgba(56, 189, 248, 0.3);
+                    color: #38bdf8;
+                }
+
+                body.dark-mode .app-promo-title {
+                    color: #f1f5f9;
+                }
+
+                body.dark-mode .app-promo-sub {
+                    color: #94a3b8;
+                }
+
+                body.dark-mode .app-promo-qr {
+                    background-color: #ffffff;
+                    border-color: rgba(255, 255, 255, 0.16);
+                }
+
+                .sidebar-app-promo-desktop {
+                    width: 100%;
+                }
+
+                .sidebar-app-promo-mobile {
+                    display: none;
+                }
+
+                .app-promo-icon-tile {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 8px;
+                    background-color: #ffffff;
+                    border: 1px solid #e5e7eb;
+                    padding: 4px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                }
+
+                .app-promo-icon-tile img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: contain;
+                    display: block;
+                }
+
+                @media (max-width: 1023px) {
+                    .sidebar-app-promo-desktop {
+                        display: none;
+                    }
+                    .sidebar-app-promo-mobile {
+                        display: flex;
+                    }
                 }
             `}</style>
         </div>
